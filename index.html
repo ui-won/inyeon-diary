@@ -986,6 +986,20 @@
   .offer-result .big svg{ width:120px; height:auto; }
   .rec-direct{ display:flex; flex-direction:column; gap:10px; padding:14px; border:1px dashed var(--line); border-radius:var(--radius); background:var(--surface); }
   .rec-direct-head{ display:flex; flex-direction:column; gap:2px; }
+  .mrow-propose{ color:var(--accent-ink) !important; }
+  .mrow-propose svg{ color:inherit; }
+  .mlist-note{ margin:6px 0 0; text-align:center; }
+  .mrow-wait{ margin:0 auto 0 0; }
+  .propose-list{ display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow-y:auto; }
+  .propose-row{ display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+  .propose-row .avatar, .propose-row .avatar-placeholder{ width:38px; height:38px; font-size:14px; }
+  .propose-row .avatar-count{ display:none; }
+  .propose-row .pr-who{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; }
+  .propose-row .pr-who b{ font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .propose-row .pr-who span{ font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .propose-row .pr-side{ display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex:none; }
+  .propose-row.off{ opacity:.6; }
+  .rec-direct-link{ align-self:flex-start; color:var(--accent); font-weight:600; padding:4px 0; }
   .rec-direct-head b{ font-size:15px; }
   .rec-direct-head span{ font-size:12.5px; color:var(--muted); }
   .rec-pick-row{ display:flex; gap:6px; }
@@ -1718,7 +1732,7 @@
   <!-- ================= QUICK MATCH PANEL ================= -->
   <section id="panel-recommend" role="tabpanel" aria-labelledby="tabBtn-recommend" style="display:none; flex-direction:column; gap:14px;">
     <h2 class="page-title">AI 추천</h2>
-    <p class="helper-text" style="margin:0;">궁합 점수로 참가자마다 잘 맞을 후보를 자동으로 골라요. 조건이 안 맞는 사람과 이미 제안한 짝은 빼요. 마음에 드는 후보는 <b>제안하기</b>를 누르면 돼요.</p>
+    <p class="helper-text" style="margin:0;">궁합 점수로 참가자마다 잘 맞을 후보를 자동으로 골라요. 조건이 안 맞는 사람과 이미 제안한 짝은 빼요. 마음에 드는 후보는 <b>제안하기</b>를 누르면 돼요. <b>추천은 참고용이라, 추천에 없는 분에게도 제안할 수 있어요.</b> 아래 "직접 골라 제안하기"에서 찾거나, 참가자 명단에서 그분을 눌러 "소개 제안하기"를 누르면 돼요.</p>
     <details class="rec-how"><summary>제안하면 어떻게 되나요?</summary>
       <ol>
         <li><b>상대 담당 주선자</b>에게 수락 요청이 가요. 참가자에게는 아직 아무것도 안 가요.</li>
@@ -1730,7 +1744,7 @@
       <select id="recTarget" class="select-input" style="flex:1 1 220px;"></select>
     </div>
     <div class="rec-direct" id="recDirect">
-      <div class="rec-direct-head"><b>직접 골라 궁합 보기</b><span id="recPickHint">생각해 둔 상대가 있으면 이름·코드로 찾아보세요</span></div>
+      <div class="rec-direct-head"><b>직접 골라 제안하기</b><span id="recPickHint">추천에 없는 분도 이름·코드·직업으로 찾아 제안할 수 있어요</span></div>
       <div class="rec-pick-row">
         <input id="recPickSearch" class="field-input" type="search" placeholder="상대 이름·코드·직업 검색" autocomplete="off">
         <button type="button" class="btn btn-ghost" id="recPickClear" hidden>지우기</button>
@@ -2215,6 +2229,18 @@
     <div class="dialog-actions">
       <button type="button" class="btn btn-primary" id="annAck" style="width:100%;">확인했어요</button>
     </div>
+  </div>
+</div>
+<div class="overlay" id="proposeOverlay" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="proposeTitle" style="max-width:480px;">
+    <div class="dialog-head">
+      <h2 id="proposeTitle">소개 제안하기</h2>
+      <button class="btn btn-ghost" type="button" id="proposeClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg></button>
+    </div>
+    <div id="proposeWho"></div>
+    <p class="helper-text" id="proposeHint" style="margin:10px 0 8px;"></p>
+    <div id="proposeList" class="propose-list"></div>
+    <p class="helper-text" style="margin:10px 0 0;">제안하면 상대 담당 주선자에게 수락 요청이 가요. 참가자에게는 아직 아무것도 안 가니 부담 없이 눌러 보세요.</p>
   </div>
 </div>
 <div class="overlay" id="leaveOverlay" hidden>
@@ -3454,8 +3480,9 @@
           (chips ? '<div class="qm-reasons" style="margin:0;">'+chips+'</div>' : '') +
           recProfileHtml(c, t.id + ':' + c.id, '프로필 자세히 보기') +
         '</div>';
-      }).join('') : '<p class="rec-empty">조건에 맞는 새 후보가 없어요. 정보를 더 채우거나 새 참가자가 들어오면 다시 확인해 보세요.</p>';
-      return '<div class="rec-group" data-t="'+esc(t.id)+'">'+head+undo+body+recFootHtml(t, all.length - recs.length)+'</div>';
+      }).join('') : '<p class="rec-empty">조건에 맞는 새 후보가 없어요. 정보를 더 채우거나 새 참가자가 들어오면 다시 확인해 보세요. 생각해 둔 분이 있으면 아래 버튼으로 직접 제안할 수 있어요.</p>';
+      return '<div class="rec-group" data-t="'+esc(t.id)+'">'+head+undo+body+recFootHtml(t, all.length - recs.length)+
+        '<button class="btn btn-ghost rec-direct-link" type="button" data-action="rec-direct" data-t="'+esc(t.id)+'">추천에 없는 분께 제안하기 ›</button></div>';
     }).join('');
     hydratePhotos();
     renderRecDirect();
@@ -3592,14 +3619,14 @@
       aId: aId, bId: bId,
       matchmaker: (currentProfile && currentProfile.display_name) || '',
       date: todayStr(), status: 'proposed', followUpDate: null,
-      memo: 'AI 추천 · 궁합 ' + btn.dataset.pct + '%'
+      memo: (btn.dataset.src === 'direct' ? '직접 제안' : 'AI 추천') + ' · 궁합 ' + btn.dataset.pct + '%'
     });
     if(isAdmin()) row.approved = true;
     supabase.from('matches').insert(row).then(function(res){
       if(res.error) throw res.error;
       showToast(isAdmin() ? '제안했어요. 담당 주선자가 참가자에게 링크를 보낼 수 있어요' : (approvalRequired() ? '제안했어요. 상대 담당 수락과 관리자 승인을 기다려요' : '제안했어요. 상대 담당이 수락하면 바로 시작돼요'));
       return refetchMatches();
-    }).then(function(){ renderRecommend(); }).catch(function(err){
+    }).then(function(){ renderRecommend(); renderPropose(); }).catch(function(err){
       console.error(err);
       btn.disabled = false;
       var msg = (err && err.message) || '';
@@ -3673,6 +3700,56 @@
     });
   }
 
+  /* 소개 제안하기 창: 다른 주선자의 참가자를 골라, 내 참가자 중 누구와 이어 줄지 정해요. AI 추천에 안 뜬 사람에게도 제안할 수 있어요 */
+  var proposeOtherId = null;
+  function openPropose(otherId){
+    proposeOtherId = otherId;
+    renderPropose();
+    $('proposeOverlay').hidden = false;
+  }
+  function closePropose(){ $('proposeOverlay').hidden = true; proposeOtherId = null; }
+  function renderPropose(){
+    if(!proposeOtherId) return;
+    var other = memberById(proposeOtherId);
+    if(!other){ closePropose(); return; }
+    $('proposeWho').innerHTML = '<div class="propose-row">' + memberAvatarHtml(other).replace(/<button[^>]*>|<\/button>/g, '') +
+      '<span class="pr-who"><b>' + esc(displayName(other)) + '</b><span>' + esc(memberMetaText(other)) + '</span></span>' +
+      '<span class="badge ' + (MEMBER_STATUS[other.status] || MEMBER_STATUS.available).cls + '">' + (MEMBER_STATUS[other.status] || MEMBER_STATUS.available).label + '</span></div>';
+    var mine = recTargets().filter(function(t){ return t.id !== other.id && oppositeGenderOk(t, other); });
+    if(other.status !== 'available'){
+      $('proposeHint').textContent = '이분은 지금 소개 가능 상태가 아니라 제안할 수 없어요. 진행 중인 소개가 끝나면 다시 제안할 수 있어요.';
+      $('proposeList').innerHTML = '';
+      return;
+    }
+    if(!mine.length){
+      $('proposeHint').textContent = recTargets().length
+        ? '이분과 이어 줄 수 있는 내 담당 참가자가 없어요. (성별이 다른 내 참가자가 있어야 해요)'
+        : '아직 내 담당 참가자가 없어요. 오른쪽 위 내 이름 버튼의 "내 등록 링크 복사"로 참가자를 먼저 모아 주세요.';
+      $('proposeList').innerHTML = '';
+      return;
+    }
+    $('proposeHint').textContent = '이분께 소개할 내 참가자를 골라 주세요. 궁합이 높은 순서예요.';
+    var rows = mine.map(function(t){
+      var sc = compatibilityScore(t, other);
+      var state = metPair(t.id, other.id) ? '이미 소개팅까지 한 짝' : (pairExists(t.id, other.id) ? '이미 제안한 짝' : (t.status !== 'available' ? '지금 소개 가능 상태가 아님' : ''));
+      return { t:t, sc:sc, state:state };
+    }).sort(function(a, b){
+      if(!!a.state !== !!b.state) return a.state ? 1 : -1;
+      if(!!a.sc.conflicts.length !== !!b.sc.conflicts.length) return a.sc.conflicts.length ? 1 : -1;
+      return b.sc.score - a.sc.score;
+    });
+    $('proposeList').innerHTML = rows.map(function(r){
+      var t = r.t, sc = r.sc;
+      var badge = sc.conflicts.length ? '<span class="badge badge-danger" title="' + esc(sc.conflicts.join(', ')) + '">조건 불일치</span>'
+        : '<span class="badge ' + (sc.pct >= 70 ? 'badge-success' : (sc.pct >= 40 ? 'badge-accent' : 'badge-neutral')) + '">궁합 ' + sc.pct + '%</span>';
+      var action = r.state ? '<span class="badge badge-neutral">' + esc(r.state) + '</span>'
+        : '<button class="btn btn-primary" type="button" data-action="rec-propose" data-src="direct" data-a="' + esc(t.id) + '" data-b="' + esc(other.id) + '" data-pct="' + sc.pct + '">제안하기</button>';
+      return '<div class="propose-row' + (r.state ? ' off' : '') + '">' + memberAvatarHtml(t).replace(/<button[^>]*>|<\/button>/g, '') +
+        '<span class="pr-who"><b>' + esc(displayName(t)) + '</b><span>' + esc(memberMetaText(t)) + (sc.conflicts.length ? ' · ' + esc(sc.conflicts[0]) : '') + '</span></span>' +
+        '<span class="pr-side">' + badge + action + '</span></div>';
+    }).join('');
+    hydratePhotos();
+  }
   /* AI 추천: 직접 골라 궁합 보기 (예전 '빠른 매칭'을 여기로 합쳤어요) */
   var recPickId = null;
   function openRecFor(m){
@@ -3693,7 +3770,7 @@
   function recPickCandidates(t, q){
     q = q.trim().toLowerCase();
     return members.filter(function(c){
-      if(c.approved === false || (t && c.id === t.id)) return false;
+      if(c.approved === false || (t && c.id === t.id) || !memberListed(c)) return false;
       if(t && t.gender && c.gender && t.gender === c.gender) return false;
       if(t && metPair(t.id, c.id)) return false; // 이미 소개팅까지 한 짝은 아예 안 보여요
       if(!q) return !!favs[c.id];
@@ -3711,8 +3788,8 @@
     $('recPickClear').hidden = !(q || other);
     if(!t){
       $('recPickHint').textContent = other
-        ? displayName(other) + ' 님과 맞춰 볼 내 참가자를 위에서 골라 주세요'
-        : '먼저 위에서 내 참가자를 한 명 고르면, 생각해 둔 상대와 궁합을 볼 수 있어요';
+        ? displayName(other) + ' 님께 소개할 내 참가자를 골라 주세요'
+        : '추천에 없는 분도 제안할 수 있어요. 상대를 이름·코드·직업으로 찾아보세요';
     } else {
       $('recPickHint').textContent = displayName(t) + ' 님과 맞춰 볼 상대를 이름·코드·직업으로 찾아보세요';
     }
@@ -3725,7 +3802,8 @@
     }).join('') || ((q && !other) ? '<p class="rec-empty" style="margin:0;">찾는 사람이 없어요.</p>' : '');
     if(!other || !t){
       $('recPickResult').innerHTML = (other && !t) ? '<div class="rec-item"><div class="rec-item-top">' + memberAvatarHtml(other) +
-        '<div class="rec-who"><span class="nm">'+esc(displayName(other))+'</span><span class="meta">'+esc(memberMetaText(other))+'</span></div></div></div>' : '';
+        '<div class="rec-who"><span class="nm">'+esc(displayName(other))+'</span><span class="meta">'+esc(memberMetaText(other))+'</span></div>' +
+        '<div class="rec-side"><button class="btn btn-primary" type="button" data-action="open-propose" data-id="'+esc(other.id)+'">내 참가자 고르기</button></div></div></div>' : '';
       hydratePhotos();
       return;
     }
@@ -3739,7 +3817,7 @@
     if(metPair(t.id, other.id)) action = '<span class="badge badge-neutral">이미 소개팅까지 한 짝이에요</span>';
     else if(pairExists(t.id, other.id)) action = '<span class="badge badge-neutral">이미 제안한 짝이에요</span>';
     else if(t.status !== 'available' || other.status !== 'available') action = '<span class="badge badge-warn">지금은 소개 가능 상태가 아니에요</span>';
-    else action = '<button class="btn btn-primary" type="button" data-action="rec-propose" data-a="'+esc(t.id)+'" data-b="'+esc(other.id)+'" data-pct="'+sc.pct+'">제안하기</button>';
+    else action = '<button class="btn btn-primary" type="button" data-action="rec-propose" data-src="direct" data-a="'+esc(t.id)+'" data-b="'+esc(other.id)+'" data-pct="'+sc.pct+'">제안하기</button>';
     $('recPickResult').innerHTML = '<div class="rec-item">' +
       '<div class="rec-item-top">' + memberAvatarHtml(other) +
         '<div class="rec-who"><span class="nm">'+esc(displayName(other))+'</span><span class="meta">'+esc(memberMetaText(other))+'</span>' + recTraitLine(other) + '</div>' +
@@ -3751,6 +3829,12 @@
     hydratePhotos();
   }
   function initRecDirect(){
+    $('proposeClose').addEventListener('click', closePropose);
+    $('proposeOverlay').addEventListener('click', function(e){ if(e.target === this) closePropose(); });
+    $('proposeList').addEventListener('click', function(e){
+      var b = e.target.closest('button[data-action="rec-propose"]');
+      if(b) recPropose(b);
+    });
     $('recPickSearch').addEventListener('input', function(){ recPickId = null; renderRecDirect(); });
     $('recPickClear').addEventListener('click', function(){ recPickId = null; $('recPickSearch').value = ''; renderRecDirect(); });
     $('recPickList').addEventListener('click', function(e){
@@ -3763,6 +3847,8 @@
     $('recPickResult').addEventListener('click', function(e){
       var b = e.target.closest('button[data-action="rec-propose"]');
       if(b) recPropose(b);
+      var o = e.target.closest('button[data-action="open-propose"]');
+      if(o) openPropose(o.dataset.id);
       var v = e.target.closest('button[data-action="view-photos"]');
       if(v) openPhotoViewer(v.dataset.id);
     });
@@ -3785,6 +3871,13 @@
         if(act === 'rec-unhide') recUnhide(a.dataset.t, a.dataset.c);
         if(act === 'rec-why') recSetReason(a.dataset.t, a.dataset.c, a.dataset.why);
         if(act === 'rec-more'){ recExtra[a.dataset.t] = (recExtra[a.dataset.t] || 0) + 5; renderRecommend(); }
+        if(act === 'rec-direct'){
+          // 이 참가자를 고른 채로 '직접 골라 제안하기'로 올라가요
+          $('recTarget').value = a.dataset.t; recPickId = null; $('recPickSearch').value = '';
+          renderRecommend();
+          $('recDirect').scrollIntoView({ behavior:'smooth', block:'center' });
+          setTimeout(function(){ $('recPickSearch').focus(); }, 350);
+        }
       }
       var v = e.target.closest('button[data-action="view-photos"]');
       if(v) openPhotoViewer(v.dataset.id);
@@ -5027,7 +5120,7 @@
   /* ---------------- stats ---------------- */
   function renderStats(){
     if(membersLoaded){
-      var approvedCount = members.filter(function(m){ return m.approved !== false; }).length;
+      var approvedCount = members.filter(function(m){ return m.approved !== false && memberListed(m); }).length;
       $('statMembers').textContent = String(approvedCount);
     } else {
       $('statMembers').textContent = '–';
@@ -5312,12 +5405,18 @@
     var reg = daysSince(m.createdAt);
     return '<div class="scope-line' + (reg >= 14 ? ' late' : '') + '">' + ic + '아직 소개 전 · 등록 ' + (reg === 0 ? '오늘' : reg + '일째') + '</div>';
   }
+  // 쉬는 중(보류)·매칭 완료인 다른 주선자의 참가자는 명단·검색에서 빼요. 담당 주선자와 관리자는 계속 봐요 (다시 소개 가능으로 바꿔야 하니까요)
+  function memberListed(m){
+    if(isAdmin()) return true;
+    if(m.status !== 'hold' && m.status !== 'matched') return true;
+    return !!(m.ownerId && m.ownerId === myId());
+  }
   function renderScopeBar(){
     var me = myId();
     var sc = getMemberScope();
-    $('scopeCountAll').textContent = members.length;
+    $('scopeCountAll').textContent = members.filter(memberListed).length;
     $('scopeCountMine').textContent = members.filter(function(m){ return m.ownerId && m.ownerId === me; }).length;
-    $('scopeCountFav').textContent = members.filter(function(m){ return favs[m.id]; }).length;
+    $('scopeCountFav').textContent = members.filter(function(m){ return favs[m.id] && memberListed(m); }).length;
     Array.prototype.forEach.call($('memberScopeBar').querySelectorAll('[data-scope]'), function(b){ b.setAttribute('aria-pressed', b.dataset.scope === sc ? 'true' : 'false'); });
     var sel = $('memberScopeOwner');
     if(!isAdmin()){ sel.hidden = true; return; }
@@ -5420,12 +5519,13 @@
     var favScope = getMemberScope() === 'fav';
     var stats = introStats();
     // 성별 탭: 지금 보고 있는 범위(전체/내 담당/★/주선자별) 안에서 센 숫자
-    var inScope = members.filter(function(m){ return (!scopeOwner || m.ownerId === scopeOwner) && (!favScope || favs[m.id]); });
+    var inScope = members.filter(function(m){ return memberListed(m) && (!scopeOwner || m.ownerId === scopeOwner) && (!favScope || favs[m.id]); });
     $('gCountAll').textContent = inScope.length;
     $('gCountF').textContent = inScope.filter(function(m){ return m.gender === 'female'; }).length;
     $('gCountM').textContent = inScope.filter(function(m){ return m.gender === 'male'; }).length;
     Array.prototype.forEach.call($('memberGenderTabs').querySelectorAll('[data-gender]'), function(b){ b.setAttribute('aria-selected', b.dataset.gender === genderFilter ? 'true' : 'false'); });
     var filtered = members.filter(function(m){
+      if(!memberListed(m)) return false;
       if(scopeOwner && m.ownerId !== scopeOwner) return false;
       if(favScope && !favs[m.id]) return false;
       if(ownerFilter === 'none' && m.ownerId) return false;
@@ -5557,9 +5657,10 @@
               (canApproveMember(m) ? '<button class="btn btn-primary" type="button" data-action="approve-member" data-id="'+esc(m.id)+'">승인</button>' : '') +
               '<button class="btn btn-danger-ghost" type="button" data-action="reject-member" data-id="'+esc(m.id)+'">거절</button>'
             : '') +
-            (!pending ?
-              '<button class="btn btn-ghost mrow-rec" type="button" data-action="quick-match" data-id="'+esc(m.id)+'" title="AI 추천에서 궁합 보기">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 1 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.6Z" stroke-linecap="round" stroke-linejoin="round"/></svg>' + '추천 후보 보기' +
+            (!pending && !canEditMember(m) && m.status !== 'available' ? '<span class="helper-text mrow-wait">지금은 소개 진행 중이라 제안할 수 없어요</span>' : '') +
+            (!pending && (canEditMember(m) || m.status === 'available') ?
+              '<button class="btn '+(canEditMember(m) ? 'btn-ghost' : 'btn-primary mrow-propose')+' mrow-rec" type="button" data-action="quick-match" data-id="'+esc(m.id)+'" title="'+(canEditMember(m) ? 'AI 추천에서 궁합 보기' : '내 참가자와 궁합을 보고 바로 제안해요')+'">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 1 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.6Z" stroke-linecap="round" stroke-linejoin="round"/></svg>' + (canEditMember(m) ? '추천 후보 보기' : '소개 제안하기') +
               '</button>'
             : '') +
             (canEditMember(m) && !pending ? '<button class="btn btn-ghost" type="button" data-action="pause-member" data-id="'+esc(m.id)+'" aria-label="잠시 쉬기" title="잠시 쉬기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg></button>' : '') +
@@ -5582,7 +5683,11 @@
         '</div>'
       );
     }).join('') +
-    pagerHtml(memberPage, pages, startAt + 1, startAt + shown.length, filtered.length);
+    pagerHtml(memberPage, pages, startAt + 1, startAt + shown.length, filtered.length) +
+    (function(){
+      var n = members.filter(function(m){ return !memberListed(m); }).length;
+      return n && !scopeOwner ? '<p class="helper-text mlist-note">쉬는 중이거나 매칭이 끝난 다른 주선자의 참가자 ' + n + '명은 명단에서 빼 두었어요. 다시 소개 가능해지면 나타나요.</p>' : '';
+    })();
     hydratePhotos();
   }
 
@@ -7529,7 +7634,7 @@
   function openMsgAttachment(pid, mid){
     if(pid){
       var m = memberById(pid);
-      if(!m){ showToast('지금은 볼 수 없는 참가자예요'); return; }
+      if(!m || !memberListed(m)){ showToast('지금은 볼 수 없는 참가자예요'); return; }
       closeMessages();
       ['memberStatusFilter','memberGenderFilter','memberMbtiFilter','memberOwnerFilter'].forEach(function(id){ if($(id)) $(id).value = ''; });
       $('memberAgeMin').value = ''; $('memberAgeMax').value = '';
@@ -8050,7 +8155,7 @@
       $('fsTitle').textContent = '이제 첫 소개를 제안해 보세요';
       $('fsText').textContent = '담당 참가자 ' + mine.length + '명이 있어요. AI 추천에서 궁합 좋은 후보를 골라 "제안하기"만 누르면 돼요. 상대 담당이 거절해도 참가자는 모르니 부담 없이 눌러 보세요.';
       $('fsSteps').innerHTML = '<li><i>1</i><span><b>AI 추천</b> 탭에서 내 참가자를 고르면 후보 5명이 궁합 순으로 나와요.</span></li>' +
-        '<li><i>2</i><span>마음에 드는 후보에 <b>제안하기</b>를 눌러요. 별로면 <b>이 분 말고</b>로 바꿀 수 있어요.</span></li>' +
+        '<li><i>2</i><span>마음에 드는 후보에 <b>제안하기</b>를 눌러요. 별로면 <b>이 분 말고</b>로 바꿀 수 있어요. 추천에 없는 분도 참가자 명단에서 눌러 <b>소개 제안하기</b>로 제안할 수 있어요.</span></li>' +
         '<li><i>3</i><span>상대 담당이 수락하면 알림이 와요. 그때 참가자에게 결정 링크를 보내요.</span></li>';
       $('fsActions').innerHTML = '<button type="button" class="btn btn-primary" id="fsRec">AI 추천 보러 가기</button>' +
         (avail.length ? '' : '<span class="helper-text" style="align-self:center;">지금은 소개 가능한 내 참가자가 없어요</span>');
@@ -8359,7 +8464,8 @@
       if(btn.dataset.action === 'preq-dismiss') handlePreq(btn.dataset.req, 'dismiss', btn);
       if(btn.dataset.action === 'quick-match'){
         var qmMember = memberById(id);
-        if(qmMember) openRecFor(qmMember);
+        // 내 담당(관리자는 전부)이면 AI 추천으로, 다른 주선자의 참가자면 바로 '소개 제안하기' 창으로 가요
+        if(qmMember){ if(canEditMember(qmMember)) openRecFor(qmMember); else openPropose(qmMember.id); }
       }
       if(btn.dataset.action === 'approve-member') approveMember(id);
       if(btn.dataset.action === 'reject-member'){
@@ -8671,6 +8777,7 @@
 
     document.addEventListener('keydown', function(e){
       if(e.key === 'Escape'){
+        if(!$('proposeOverlay').hidden) closePropose();
         if(!$('memberOverlay').hidden) closeMemberModal();
         if(!$('matchOverlay').hidden) closeMatchModal();
         if(!$('confirmOverlay').hidden) closeConfirm();
@@ -8769,7 +8876,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-11-19.1';
+  var APP_VERSION = '2026-12-01.1';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
