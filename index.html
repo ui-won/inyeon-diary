@@ -425,6 +425,9 @@
   .field{ display:flex; flex-direction:column; gap:5px; }
   .field label{ font-size:12.5px; color:var(--muted); font-weight:600; }
   .field-row{ display:flex; gap:10px; }
+  .alias-row{ display:flex; gap:8px; }
+  .alias-row .field-input{ flex:1; min-width:0; }
+  .alias-row .btn{ flex:none; white-space:nowrap; }
   .field-row .field{ flex:1; }
   textarea.field-input{ resize:vertical; min-height:64px; }
   .dialog-actions{ display:flex; justify-content:flex-end; gap:8px; margin-top:6px; }
@@ -1295,7 +1298,7 @@
       <details class="guide-sec guide-box">
         <summary><h3>누가 무엇을 볼 수 있나요?</h3></summary>
         <ul>
-          <li><b>모든 주선자:</b> 승인된 참가자의 코드명, 나이, 키, 직업, MBTI, 지역, 만남 목적, 생활 습관, 관심사, 원하는 상대 조건, 성격, 이상형, 사진</li>
+          <li><b>모든 주선자:</b> 승인된 참가자의 가명, 나이, 키, 직업, MBTI, 지역, 만남 목적, 생활 습관, 관심사, 원하는 상대 조건, 성격, 이상형, 사진</li>
           <li><b>담당 주선자:</b> 내 담당 참가자의 이름과 연락처 (언제나)</li>
           <li><b>매칭 관련 주선자:</b> 두 참가자가 모두 만나보기로 한 매칭의 두 사람 이름과 연락처</li>
           <li><b>참가자:</b> 결정 링크에서 상대의 프로필과 사진만 (이름·연락처는 안 보여요)</li>
@@ -1310,7 +1313,7 @@
           <li><b>아이폰:</b> Safari로 이 사이트를 열고 공유 버튼 → <b>홈 화면에 추가</b>를 해요. 홈 화면의 매칭메이커 아이콘으로 열어 다시 로그인한 뒤 <span class="guide-ui">종 모양 알림</span> 버튼을 눌러요. (iOS 16.4 이상)</li>
           <li><b>안드로이드:</b> Chrome에서 바로 <span class="guide-ui">종 모양 알림</span> 버튼을 누르면 돼요. 홈 화면에 추가하면 앱처럼 쓸 수 있어요.</li>
           <li>알림은 기기마다 켜야 해요. 로그아웃하면 그 기기로는 알림이 가지 않아요.</li>
-          <li>잠금화면에 보이기 때문에 알림에는 이름 대신 코드명만 나와요.</li>
+          <li>잠금화면에 보이기 때문에 알림에는 이름 대신 가명만 나와요.</li>
         </ul>
       </details>
 
@@ -1832,7 +1835,7 @@
       <div id="annList" style="display:flex; flex-direction:column; gap:8px; margin-top:14px;"></div>
     </div>
     <div class="toolbar">
-      <p class="helper-text" style="margin:0; flex:1;">주선자가 가입하면 여기서 승인해 주세요. 승인된 주선자는 참가자를 코드네임으로만 보고, 두 사람이 모두 만나보기로 한 본인 매칭에서만 이름·연락처를 볼 수 있어요.</p>
+      <p class="helper-text" style="margin:0; flex:1;">주선자가 가입하면 여기서 승인해 주세요. 승인된 주선자는 참가자를 가명으로만 보고, 두 사람이 모두 만나보기로 한 본인 매칭에서만 이름·연락처를 볼 수 있어요.</p>
       <button class="btn" id="btnRefreshAccounts" type="button">새로고침</button>
     </div>
     <div class="card" style="padding:12px 14px;">
@@ -1909,6 +1912,14 @@
         <label for="m-name">이름</label>
         <input class="field-input" id="m-name" maxlength="40" placeholder="예: 김지수 (모르면 비워두세요)">
         <span class="helper-text" id="m-name-hint">&nbsp;</span>
+      </div>
+      <div class="field">
+        <label for="m-alias">가명</label>
+        <div class="alias-row">
+          <input class="field-input" id="m-alias" maxlength="12" autocomplete="off" placeholder="비워 두면 자동으로 붙어요">
+          <button class="btn" type="button" id="m-alias-roll">다시 뽑기</button>
+        </div>
+        <span class="helper-text" id="m-alias-hint">&nbsp;</span>
       </div>
       <div class="field-row">
         <div class="field" style="max-width:140px">
@@ -2827,34 +2838,31 @@
     var age = ageFromBirthYear(y);
     $('m-age-preview').innerHTML = age != null ? ('올해 기준 만 '+age+'세 전후') : '&nbsp;';
   }
-  function codePrefixForGender(g){
-    if(g === 'female') return '여자';
-    if(g === 'male') return '남자';
-    return '참가자';
-  }
-  function nextCodeName(gender, excludeId){
-    var prefix = codePrefixForGender(gender);
-    var maxNum = 0;
-    members.forEach(function(mem){
-      if(excludeId && mem.id === excludeId) return;
-      var m = /^(.+?)(\d+)$/.exec(mem.codeName || '');
-      if(m && m[1] === prefix){
-        var n = parseInt(m[2], 10);
-        if(!isNaN(n) && n > maxNum) maxNum = n;
-      }
-    });
-    return prefix + (maxNum + 1);
+  // 참가자 가명: 오픈채팅처럼 꾸밈말 + 동물 조합 (데이터베이스의 gen_alias 와 같은 낱말)
+  var ALIAS_A = ['새벽','아침','밤하늘','파도','달빛','별빛','햇살','노을','봄날','여름','가을','겨울','바닷가','숲속','호숫가','들판','언덕','구름','이슬','무지개',
+    '소나기','산들바람','은하수','눈꽃','산뜻한','포근한','반짝이는','싱그러운','맑은','푸른','하얀','노란','분홍','보랏빛','은빛','금빛','초록','하늘빛','잔잔한','향긋한'];
+  var ALIAS_B = ['고래','돌고래','수달','해달','물개','펭귄','다람쥐','토끼','사슴','순록','판다','코알라','고양이','강아지','햄스터','고슴도치','부엉이','참새','제비','두루미',
+    '백조','앵무새','오리','병아리','호랑이','사자','기린','코끼리','얼룩말','알파카','양','거북이','나비','꿀벌','반딧불이','카피바라','미어캣','치타','라쿤','플라밍고'];
+  function normAlias(v){ return String(v || '').replace(/\s+/g, ' ').trim(); }
+  function randomAlias(excludeId){
+    var used = {};
+    members.forEach(function(mem){ if(mem.id !== excludeId && mem.codeName) used[mem.codeName] = true; });
+    var v = '';
+    for(var i = 0; i < 200; i++){
+      v = ALIAS_A[Math.floor(Math.random() * ALIAS_A.length)] + ' ' + ALIAS_B[Math.floor(Math.random() * ALIAS_B.length)];
+      if(!used[v]) return v;
+    }
+    return v + ' ' + (2 + Math.floor(Math.random() * 98));
   }
   function updateNameHint(){
     var hint = $('m-name-hint');
-    if(!hint) return;
+    if(hint) hint.textContent = '이름은 담당 주선자와 관리자에게만 보여요.';
+    var ah = $('m-alias-hint');
+    if(!ah) return;
     var editing = editingMemberId ? memberById(editingMemberId) : null;
-    if(editing && editing.codeName){
-      hint.textContent = '코드네임: ' + editing.codeName + ' (주선자에게는 이 이름으로 보여요)';
-      return;
-    }
-    var preview = nextCodeName($('m-gender').value || '', editingMemberId);
-    hint.textContent = '저장하면 "' + preview + '" 같은 코드네임이 자동으로 붙어요. 주선자에게는 코드네임으로만 보여요.';
+    ah.textContent = '다른 주선자에게는 이름 대신 이 가명으로 보여요.' +
+      (editing && editing.oldCode ? ' 예전 번호: ' + editing.oldCode : '') +
+      (editing ? '' : ' 비워 두면 자동으로 붙어요.');
   }
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -3790,7 +3798,7 @@
       if(t && t.gender && c.gender && t.gender === c.gender) return false;
       if(t && metPair(t.id, c.id)) return false; // 이미 소개팅까지 한 짝은 아예 안 보여요
       if(!q) return !!favs[c.id];
-      var hay = [c.name, c.codeName, c.job, c.regionSido, c.regionDetail, c.mbti].filter(Boolean).join(' ').toLowerCase();
+      var hay = [c.name, c.codeName, c.oldCode, c.job, c.regionSido, c.regionDetail, c.mbti].filter(Boolean).join(' ').toLowerCase();
       return hay.indexOf(q) >= 0;
     }).slice(0, 6);
   }
@@ -4744,6 +4752,7 @@
     return {
       id: row.id,
       codeName: row.code_name,
+      oldCode: row.old_code || '',
       name: priv && priv.name ? priv.name : null,
       birthYear: row.birth_year,
       height: row.height,
@@ -5361,6 +5370,7 @@
     var hist = isAdmin() ? memberHistoryText(m) : '';
     if(hist) rows += '<div class="row"><span class="k">소개 이력</span><span class="v">'+esc(hist)+'</span></div>';
     if(m.memo) rows += '<div class="row"><span class="k">메모</span><span class="v">'+esc(m.memo)+'</span></div>';
+    if(m.oldCode) rows += '<div class="row"><span class="k">예전 번호</span><span class="v" style="color:var(--muted)">'+esc(m.oldCode)+'</span></div>';
     if(isAdmin() && !opt.noConsent) rows += '<div class="row"><span class="k">동의</span><span class="v">'+(m.consentAt ? esc(fmtDate(String(m.consentAt).slice(0,10))) + ' 개인정보 동의' + (m.sensitiveConsent ? ' · 종교 동의' : '') : '<span style="color:var(--muted)">신청서 동의 기록 없음</span>')+'</span></div>';
     return rows;
   }
@@ -5565,7 +5575,7 @@
         if(ageMinRaw !== '' && age < Number(ageMinRaw)) return false;
         if(ageMaxRaw !== '' && age > Number(ageMaxRaw)) return false;
       }
-      if(q && ((m.name || '') + ' ' + (m.codeName || '')).toLowerCase().indexOf(q) === -1) return false;
+      if(q && ((m.name || '') + ' ' + (m.codeName || '') + ' ' + (m.oldCode || '')).toLowerCase().indexOf(q) === -1) return false;
       return true;
     });
     filtered.sort(function(a, b){
@@ -6781,9 +6791,9 @@
   function fillAskedAt(m){
     var owner = fillAskTarget(m);
     if(!owner || !m.codeName) return '';
-    var key = '[' + m.codeName + ']', last = '';
+    var key = '[' + m.codeName + ']', oldKey = m.oldCode ? '[' + m.oldCode + ']' : null, last = '';
     adminMessages.forEach(function(x){
-      if(x.thread_user === owner && x.from_admin && x.body.indexOf(FILL_ASK_TAG) === 0 && x.body.indexOf(key) >= 0 && x.created_at > last) last = x.created_at;
+      if(x.thread_user === owner && x.from_admin && x.body.indexOf(FILL_ASK_TAG) === 0 && (x.body.indexOf(key) >= 0 || (oldKey && x.body.indexOf(oldKey) >= 0)) && x.created_at > last) last = x.created_at;
     });
     return last;
   }
@@ -7299,6 +7309,7 @@
     updateNameHint();
     $('m-status').value = m ? (m.status || 'available') : 'available';
     $('m-contact').value = m ? (m.contact || '') : '';
+    $('m-alias').value = m ? (m.codeName || '') : '';
     $('m-job').value = m ? (m.job || '') : '';
     $('m-mbti').value = m ? (m.mbti || '') : '';
     $('m-referrer').value = m ? (m.referrer || '') : '';
@@ -7369,12 +7380,32 @@
     var row = memberToRow(data);
     if(!isAdmin()) delete row.owner_id;   // 담당 변경은 관리자만 (서버에서도 막혀 있음)
     var btn = $('memberSubmitBtn');
-    btn.disabled = true;
     var wasEditing = !!editingMemberId;
-    var req = editingMemberId
-      ? supabase.from('participants').update(row).eq('id', editingMemberId).select('id').single()
-      : supabase.from('participants').insert(row).select('id').single();
-    Promise.resolve(req).then(function(res){
+    // 가명: 고쳤을 때만 따로 저장해요 (겹치거나 실명이 들어가면 서버가 막아요)
+    var alias = normAlias($('m-alias').value);
+    if(wasEditing && !alias){ showToast('가명을 적어 주세요. "다시 뽑기"를 눌러도 돼요'); $('m-alias').focus(); return; }
+    if(alias && (alias.length < 2 || !/^[가-힣A-Za-z0-9 ]+$/.test(alias))){ showToast('가명은 한글·영문·숫자 2~12자로 적어 주세요'); $('m-alias').focus(); return; }
+    if(alias && name && alias.replace(/ /g, '').indexOf(name.replace(/ /g, '')) !== -1 && name.replace(/ /g, '').length >= 2){ showToast('실명이 들어간 가명은 쓸 수 없어요'); $('m-alias').focus(); return; }
+    var aliasChanged = wasEditing ? (alias !== (editingM.codeName || '')) : !!alias;
+    var aliasNote = '';
+    function saveAlias(pid){
+      return Promise.resolve(supabase.rpc('set_participant_alias', { p_id: pid, p_alias: alias })).then(function(r){ if(r.error) throw r.error; });
+    }
+    function aliasErrText(err){
+      var msg = (err && err.message) || '';
+      return /[가-힣]/.test(msg) && msg.length < 60 ? msg : '가명을 바꾸지 못했어요. 다시 시도해 주세요';
+    }
+    btn.disabled = true;
+    var targetId = editingMemberId;
+    // 수정할 때는 가명부터 확인해요. 안 되면 아무것도 저장하지 않고 그대로 둬요
+    var pre = (wasEditing && aliasChanged)
+      ? saveAlias(targetId).catch(function(err){ err.aliasFail = true; throw err; })
+      : Promise.resolve();
+    pre.then(function(){
+      return wasEditing
+        ? supabase.from('participants').update(row).eq('id', targetId).select('id').single()
+        : supabase.from('participants').insert(row).select('id').single();
+    }).then(function(res){
       if(res.error) throw res.error;
       var pid = res.data.id;
       // 실명·연락처는 비공개 테이블에 따로 저장
@@ -7386,14 +7417,19 @@
         if(r2.error) throw r2.error;
         return res;
       });
+    }).then(function(res){
+      // 새로 등록할 때 가명을 적었으면 등록한 뒤에 바꿔요. 안 되면 자동으로 붙은 가명을 그대로 써요
+      if(wasEditing || !aliasChanged) return;
+      return saveAlias(res.data.id).catch(function(err){ console.error(err); aliasNote = ' · ' + aliasErrText(err); });
     }).then(function(){
       var removed = memberPhoto.original.filter(function(p){ return memberPhoto.working.indexOf(p) === -1; });
-      showToast(wasEditing ? '수정했어요' : '등록했어요');
+      showToast((wasEditing ? '수정했어요' : '등록했어요') + aliasNote);
       closeMemberModal(true);
       removed.forEach(function(p){ deletePhoto(p); });
       refetchParticipants();
     }).catch(function(err){
       console.error(err);
+      if(err && err.aliasFail){ showToast(aliasErrText(err)); $('m-alias').focus(); return; }
       showToast('저장하지 못했어요. 다시 시도해 주세요.');
     }).finally(function(){ btn.disabled = false; });
   }
@@ -8120,7 +8156,7 @@
       var pName = function(id){ var p = profileById(id); return p ? (p.display_name || '') : ''; };
       var people = members.map(function(m){
         return {
-          '코드': m.codeName || '', '이름': m.name || '', '연락처': m.contact || '', '성별': GENDER_LABEL[m.gender] || '',
+          '가명': m.codeName || '', '예전 번호': m.oldCode || '', '이름': m.name || '', '연락처': m.contact || '', '성별': GENDER_LABEL[m.gender] || '',
           '출생연도': m.birthYear || '', '나이': ageFromBirthYear(m.birthYear) == null ? '' : ageFromBirthYear(m.birthYear),
           '키': m.height || '', '사는 곳': [m.regionSido, m.regionDetail].filter(Boolean).join(' '), '직업': m.job || '', 'MBTI': m.mbti || '',
           '만남 목적': PURPOSE_LABEL[m.purpose] || '', '상태': (MEMBER_STATUS[m.status] || {}).label || m.status || '',
@@ -8736,6 +8772,7 @@
     $('m-birthyear').max = String(new Date().getFullYear());
     $('m-name').addEventListener('input', updateNameHint);
     $('m-gender').addEventListener('change', updateNameHint);
+    $('m-alias-roll').addEventListener('click', function(){ $('m-alias').value = randomAlias(editingMemberId); });
     $('memberSearch').addEventListener('input', renderMembers);
     $('memberStatusFilter').addEventListener('change', renderMembers);
     $('memberGenderFilter').addEventListener('change', renderMembers);
@@ -8965,7 +9002,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-03.1';
+  var APP_VERSION = '2026-12-03.2';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
