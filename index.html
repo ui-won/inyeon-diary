@@ -513,6 +513,7 @@
   /* 다른 주선자의 참가자 정보는 글자를 드래그해 복사할 수 없어요 (관리자 제외) */
   body:not(.role-admin) .mrow.others .mrow-detail,
   body:not(.role-admin) .rec-item,
+  body:not(.role-admin) .prof-rows.others,
   body:not(.role-admin) .pair-person{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   .viewer-actions{ position:absolute; right:8px; bottom:8px; display:flex; gap:6px; }
   .viewer-btn{ width:32px; height:32px; border-radius:50%; border:none; background:rgba(20,14,18,.6); color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; }
@@ -520,6 +521,16 @@
   .viewer-btn svg{ width:16px; height:16px; }
   .viewer-hint{ font-size:12px; color:var(--muted); margin:10px 0 0; }
   .viewer-sub{ margin:-8px 0 12px; font-size:13.5px; color:var(--muted); }
+  /* 매칭 카드에서 여는 참가자 프로필 */
+  .pair-prof{ margin-top:5px; padding:4px 11px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--accent); font-family:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+  .pair-prof:hover{ background:var(--surface-2); }
+  .prof-head{ display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .prof-who{ display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; }
+  .prof-who b{ font-family:var(--font-display); font-size:18px; overflow-wrap:anywhere; }
+  .prof-who span{ font-size:13px; color:var(--muted); }
+  .prof-photos{ width:100%; justify-content:center; margin-bottom:12px; }
+  .prof-rows{ padding:12px 14px; border-radius:var(--radius-sm); background:var(--surface-2); border:1px solid var(--line); font-size:14.5px; }
+  .prof-rows .row{ margin-bottom:5px; }
   .viewer-foot{ display:flex; flex-direction:column; gap:8px; margin-top:14px; }
   .viewer-nav{ display:flex; gap:8px; }
   .viewer-nav .btn{ flex:1; justify-content:center; padding:13px 10px; font-size:15px; }
@@ -2259,6 +2270,16 @@
     <p class="helper-text" id="proposeHint" style="margin:10px 0 8px;"></p>
     <div id="proposeList" class="propose-list"></div>
     <p class="helper-text" style="margin:10px 0 0;">제안하면 상대 담당 주선자에게 수락 요청이 가요. 참가자에게는 아직 아무것도 안 가니 부담 없이 눌러 보세요.</p>
+  </div>
+</div>
+<div class="overlay" id="profileOverlay" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="profileTitle" style="max-width:480px;">
+    <div class="dialog-head">
+      <h2 id="profileTitle">프로필</h2>
+      <button class="btn btn-ghost" type="button" id="profileClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg></button>
+    </div>
+    <div id="profileBody"></div>
+    <div class="viewer-foot"><button class="btn" type="button" id="profileDone">닫기</button></div>
   </div>
 </div>
 <div class="overlay" id="leaveOverlay" hidden>
@@ -6063,7 +6084,8 @@
     return '<div class="pair-person">' + av +
       '<span class="pair-name">'+esc(name)+'</span>' +
       (exists ? '' : '<span class="deleted-tag">삭제됨</span>') +
-      (meta.length ? '<span class="pair-meta">'+esc(meta.join(' · '))+'</span>' : '') + own + '</div>';
+      (meta.length ? '<span class="pair-meta">'+esc(meta.join(' · '))+'</span>' : '') + own +
+      (m ? '<button type="button" class="pair-prof" data-action="view-profile" data-id="'+esc(m.id)+'">프로필 보기</button>' : '') + '</div>';
   }
   function pairLinkHtml(x){
     var off = matchClosed(x) && x.status !== 'success';
@@ -7047,7 +7069,58 @@
   /* ---------------- photo viewer ---------------- */
   // opts.nav: 참가자 명단에서 열었을 때. 명단 순서대로(사진 있는 사람만) 이전/다음 사람으로 넘길 수 있어요
   var photoViewerNav = [], photoViewerCurId = null, photoViewerStartId = null;
-  var photoViewerHist = false, photoViewerSkipPop = 0;
+  var photoViewerHist = false;
+  // 휴대폰 뒤로가기: 열려 있는 창 중 맨 위 것만 닫아요 (사진 창, 프로필 창)
+  var histStack = [], histSkip = 0;
+  function histPush(closeFn){
+    try{ history.pushState({ mmLayer: histStack.length + 1 }, ''); histStack.push(closeFn); return true; }catch(e){ return false; }
+  }
+  function histPop(closeFn){
+    var i = histStack.lastIndexOf(closeFn);
+    if(i === -1) return;
+    var n = histStack.length - i;
+    histStack.length = i;
+    histSkip++;
+    try{ history.go(-n); }catch(e){ histSkip = 0; }
+  }
+  function closePhotoViewerFromBack(){ closePhotoViewer(true); }
+
+  /* ---------------- 참가자 프로필 창 (매칭 카드에서 바로 보기) ---------------- */
+  var profileHist = false;
+  function openProfile(id){
+    var m = memberById(id);
+    if(!m){ showToast('지금은 볼 수 없는 참가자예요'); return; }
+    var st = MEMBER_STATUS[m.status] || MEMBER_STATUS.available;
+    var sub = [];
+    if(m.gender === 'female') sub.push('여'); else if(m.gender === 'male') sub.push('남');
+    var age = ageFromBirthYear(m.birthYear);
+    if(age != null) sub.push(age + '세');
+    if(m.regionSido) sub.push(m.regionSido);
+    if(m.ownerId) sub.push(m.ownerId === myId() ? '내 담당' : (ownerName(m.ownerId) || '주선자') + ' 담당');
+    var photos = getPhotoPaths(m).length;
+    var rows = memberRowsHtml(m, { noConsent:true });
+    $('profileTitle').textContent = '프로필';
+    $('profileBody').innerHTML =
+      '<div class="prof-head">' + memberAvatarHtml(m) +
+        '<div class="prof-who"><b>' + esc(displayName(m)) + '</b>' +
+          (m.name && m.codeName ? '<span>' + esc(m.codeName) + '</span>' : '') +
+          (sub.length ? '<span>' + esc(sub.join(' · ')) + '</span>' : '') + '</div>' +
+        '<span class="badge ' + st.cls + '">' + esc(st.label) + '</span>' +
+      '</div>' +
+      (photos ? '<button class="btn prof-photos" type="button" data-action="view-photos" data-id="' + esc(m.id) + '">사진 보기 (' + photos + '장)</button>' : '') +
+      (rows ? '<div class="card-body prof-rows' + (canEditMember(m) ? '' : ' others') + '">' + rows + '</div>'
+            : '<p class="helper-text" style="margin:0;">아직 적어 둔 프로필이 없어요.</p>');
+    $('profileOverlay').hidden = false;
+    $('profileOverlay').querySelector('.dialog').scrollTop = 0;
+    if(!profileHist) profileHist = histPush(closeProfileFromBack);
+    hydratePhotos();
+  }
+  function closeProfile(fromBack){
+    if($('profileOverlay').hidden) return;
+    $('profileOverlay').hidden = true;
+    if(profileHist){ profileHist = false; if(fromBack !== true) histPop(closeProfileFromBack); }
+  }
+  function closeProfileFromBack(){ closeProfile(true); }
   function openPhotoViewer(id, opts){
     var m = memberById(id);
     if(!m) return;
@@ -7104,9 +7177,7 @@
     $('photoViewerStrip').scrollLeft = 0;
     $('photoViewerOverlay').hidden = false;
     // 휴대폰 뒤로가기를 누르면 앱이 닫히지 않고 사진 창만 닫히게 해요
-    if(!photoViewerHist){
-      try{ history.pushState({ mmPhoto:1 }, ''); photoViewerHist = true; }catch(e){}
-    }
+    if(!photoViewerHist) photoViewerHist = histPush(closePhotoViewerFromBack);
     hydratePhotos();
   }
   function stepPhotoViewer(d){
@@ -7123,7 +7194,7 @@
     $('photoViewerOverlay').hidden = true;
     if(photoViewerHist){
       photoViewerHist = false;
-      if(fromPop !== true){ photoViewerSkipPop++; try{ history.back(); }catch(e){ photoViewerSkipPop = 0; } }
+      if(fromPop !== true) histPop(closePhotoViewerFromBack);
     }
     var movedTo = (photoViewerNav.length && photoViewerCurId !== photoViewerStartId) ? photoViewerCurId : null;
     photoViewerNav = [];
@@ -8606,6 +8677,7 @@
       }
       var id = btn.dataset.id;
       if(btn.dataset.action === 'toggle-match'){ toggleMatchOpen(id); return; }
+      if(btn.dataset.action === 'view-profile'){ openProfile(id); return; }
       if(btn.dataset.action === 'edit-match') openMatchModal(id);
       if(btn.dataset.action === 'approve-match') setMatchApproval(id, true);
       if(btn.dataset.action === 'send-offer') openOfferLink(id, btn.dataset.side);
@@ -8877,8 +8949,16 @@
     $('photoViewerPrev').addEventListener('click', function(){ stepPhotoViewer(-1); });
     $('photoViewerNext').addEventListener('click', function(){ stepPhotoViewer(1); });
     window.addEventListener('popstate', function(){
-      if(photoViewerSkipPop > 0){ photoViewerSkipPop--; return; }
-      if(!$('photoViewerOverlay').hidden){ photoViewerHist = false; closePhotoViewer(true); }
+      if(histSkip > 0){ histSkip--; return; }
+      var fn = histStack.pop();
+      if(fn) fn(true);
+    });
+    $('profileClose').addEventListener('click', closeProfile);
+    $('profileDone').addEventListener('click', closeProfile);
+    $('profileOverlay').addEventListener('click', function(e){ if(e.target === this) closeProfile(); });
+    $('profileBody').addEventListener('click', function(e){
+      var b = e.target.closest('button[data-action="view-photos"]');
+      if(b) openPhotoViewer(b.dataset.id);
     });
     $('photoViewerOverlay').addEventListener('click', function(e){ if(e.target === this) closePhotoViewer(); });
     $('photoViewerSaveAll').addEventListener('click', function(){ saveAllPhotos(photoViewerIds); });
@@ -8907,7 +8987,9 @@
         if(!$('memberOverlay').hidden) closeMemberModal();
         if(!$('matchOverlay').hidden) closeMatchModal();
         if(!$('confirmOverlay').hidden) closeConfirm();
-        if(!$('photoViewerOverlay').hidden) closePhotoViewer();
+        // 사진 창이 프로필 창 위에 떠 있으면 사진 창만 닫아요
+        if(!$('photoViewerOverlay').hidden){ closePhotoViewer(); if(!$('profileOverlay').hidden) return; }
+        if(!$('profileOverlay').hidden) closeProfile();
         if(!$('guideOverlay').hidden) closeGuide();
         if(!$('notifyOverlay').hidden) closeNotify();
         if(!$('tempPwOverlay').hidden) closeTempPw();
@@ -9002,7 +9084,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-03.3';
+  var APP_VERSION = '2026-12-14.1';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
