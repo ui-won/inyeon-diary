@@ -4539,13 +4539,33 @@
     }catch(e){}
     return { perm: ('Notification' in window) ? Notification.permission : 'none', sa: isStandaloneApp() ? 1 : 0, twa: twa ? 1 : 0, ref: ref, v: APP_VERSION };
   }
+  // 휴대폰에 설치된 매칭메이커 앱(Play)의 버전. 안 깔려 있으면 'none'
+  var installedAppP = null;
+  function installedAppVersion(){
+    if(installedAppP) return installedAppP;
+    installedAppP = new Promise(function(res){
+      try{
+        if(!navigator.getInstalledRelatedApps){ res('n/a'); return; }
+        var t = setTimeout(function(){ res('timeout'); }, 3000);
+        navigator.getInstalledRelatedApps().then(function(list){
+          clearTimeout(t);
+          var a = (list || []).filter(function(x){ return x && x.id === 'in.aprcloud.matchmaker'; })[0];
+          res(a ? String(a.version || 'yes').slice(0, 20) : 'none');
+        }, function(){ clearTimeout(t); res('err'); });
+      }catch(e){ res('err'); }
+    });
+    return installedAppP;
+  }
   function logPushDiag(step, extra){
     try{
       var info = pushEnv();
       info.step = step;
       Object.keys(extra || {}).forEach(function(k){ info[k] = extra[k]; });
       info.ua = (navigator.userAgent || '').slice(0, 160);
-      Promise.resolve(supabase.rpc('log_push_diag', { p_info: info })).then(function(){}, function(){});
+      installedAppVersion().then(function(v){
+        info.app = v;
+        Promise.resolve(supabase.rpc('log_push_diag', { p_info: info })).then(function(){}, function(){});
+      });
     }catch(e){}
   }
   function dailyPushDiag(step, extra){
@@ -9269,7 +9289,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-15.2';
+  var APP_VERSION = '2026-12-15.3';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){

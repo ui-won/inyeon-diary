@@ -6,6 +6,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "related_applications": [ { "platform": "play", "id": "in.aprcloud.matchmaker" } ],
   "background_color": "#F7F1E8",
   "theme_color": "#F7F1E8",
   "icons": [
