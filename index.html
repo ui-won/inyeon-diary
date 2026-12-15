@@ -4530,9 +4530,14 @@
   }
   // 알림이 왜 안 켜지는지 찾기 위해 켜기·끊김·복구 결과를 서버에 짧게 남겨요 (30일 뒤 지워져요)
   function pushEnv(){
-    var twa = false;
-    try{ if(/^android-app:\/\//.test(document.referrer)) sessionStorage.setItem('mm_twa', '1'); twa = sessionStorage.getItem('mm_twa') === '1'; }catch(e){}
-    return { perm: ('Notification' in window) ? Notification.permission : 'none', sa: isStandaloneApp() ? 1 : 0, twa: twa ? 1 : 0, v: APP_VERSION };
+    var twa = false, ref = '';
+    // 어떤 앱이 이 화면을 열었는지 (Play에서 설치한 앱이면 android-app://in.aprcloud.matchmaker)
+    try{
+      if(/^android-app:\/\//.test(document.referrer)){ sessionStorage.setItem('mm_twa', '1'); sessionStorage.setItem('mm_ref', document.referrer.slice(0, 60)); }
+      twa = sessionStorage.getItem('mm_twa') === '1';
+      ref = sessionStorage.getItem('mm_ref') || '';
+    }catch(e){}
+    return { perm: ('Notification' in window) ? Notification.permission : 'none', sa: isStandaloneApp() ? 1 : 0, twa: twa ? 1 : 0, ref: ref, v: APP_VERSION };
   }
   function logPushDiag(step, extra){
     try{
@@ -4547,6 +4552,25 @@
     var k = 'mm_push_diag_' + step + '_' + (currentUser ? currentUser.id : '');
     try{ var d = todayStr(); if(localStorage.getItem(k) === d) return; localStorage.setItem(k, d); }catch(e){}
     logPushDiag(step, extra);
+  }
+  // 설치한 앱(안드로이드)에서는 허용을 눌러도 권한이 '아직 안 물어봄'으로 읽히는 경우가 있어요.
+  // 그래서 "이 기기에서 허용을 받았다"는 사실을 따로 기억해 두고, 차단만 아니면 켜진 것으로 봐요.
+  function pushGrantKey(){ return 'mm_push_grant_' + (currentUser ? currentUser.id : ''); }
+  function setPushGrant(on){ try{ if(on) localStorage.setItem(pushGrantKey(), '1'); else localStorage.removeItem(pushGrantKey()); }catch(e){} }
+  function pushPermOk(){
+    if(!('Notification' in window)) return false;
+    if(Notification.permission === 'granted') return true;
+    if(Notification.permission === 'denied') return false;
+    try{ return localStorage.getItem(pushGrantKey()) === '1'; }catch(e){ return false; }
+  }
+  // 브라우저가 보는 권한 상태를 여러 방법으로 읽어요 (원인 파악용)
+  function pushPermProbe(reg){
+    var out = { pp:'-', pq:'-' };
+    var a = (reg && reg.pushManager && reg.pushManager.permissionState)
+      ? reg.pushManager.permissionState({ userVisibleOnly: true }).then(function(v){ out.pp = v; }, function(){ out.pp = 'err'; }) : Promise.resolve();
+    var b = (navigator.permissions && navigator.permissions.query)
+      ? navigator.permissions.query({ name:'notifications' }).then(function(r){ out.pq = r.state; }, function(){ out.pq = 'err'; }) : Promise.resolve();
+    return Promise.all([a, b]).then(function(){ return out; });
   }
   // 이 기기에서 알림을 켜 둔 적이 있는지 (끊겼을 때 다시 이어 주려고 기억해요)
   function pushWantKey(){ return 'mm_push_want_' + (currentUser ? currentUser.id : ''); }
@@ -4588,17 +4612,27 @@
   // 켠 뒤에 ① 연결이 그대로 있는지 ② 테스트 알림이 실제로 도착하는지 확인해요
   //   돌려주는 값: { kept, arrived } · arrived 는 'shown' | 'blocked' | 'timeout' | 'skip'
   function verifyPush(reg){
+    var probe = { pp:'-', pq:'-' };
+    function done(kept, arrived){
+      // 테스트 알림 뒤에도 연결이 살아 있는지 한 번 더 봐요 (권한이 없으면 브라우저가 이때 연결을 끊어요)
+      return reg.pushManager.getSubscription().catch(function(){ return null; }).then(function(sub2){
+        return { kept: kept, arrived: arrived, after: sub2 ? 1 : 0, pp: probe.pp, pq: probe.pq };
+      });
+    }
     return new Promise(function(res){ setTimeout(res, 1200); }).then(function(){
+      return pushPermProbe(reg);
+    }).then(function(pr){
+      probe = pr;
       return reg.pushManager.getSubscription().catch(function(){ return null; });
     }).then(function(sub){
-      if(!sub || Notification.permission !== 'granted') return { kept:false, arrived:'skip' };
+      if(!sub) return done(false, 'skip');
       return swReportsArrival(reg).then(function(ok){
-        if(!ok) return { kept:true, arrived:'skip' };
+        if(!ok) return done(true, 'skip');
         var wait = waitForPush(15000);
         return Promise.resolve(supabase.rpc('send_test_push')).then(function(r){
-          if(r.error) return { kept:true, arrived:'skip' };
-          return wait.then(function(a){ return { kept:true, arrived:a }; });
-        }, function(){ return { kept:true, arrived:'skip' }; });
+          if(r.error) return done(true, 'skip');
+          return wait.then(function(a){ return done(true, a); });
+        }, function(){ return done(true, 'skip'); });
       });
     });
   }
@@ -4641,7 +4675,7 @@
     var btn = $('btnNotify');
     if(!btn) return;
     currentPushSubscription().then(function(sub){
-      var on = !!sub && pushSupported() && Notification.permission === 'granted';
+      var on = !!sub && pushSupported() && pushPermOk();
       updatePushNudge(on);
       btn.classList.toggle('is-on', on);
       btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>' + (on ? '' : '') + '</svg>' + (on ? '' : '<span class="notify-dot" aria-hidden="true"></span>');
@@ -4697,7 +4731,7 @@
     }
     body.innerHTML = '<p class="notify-state">확인하는 중이에요…</p>';
     currentPushSubscription().then(function(sub){
-      if(sub && Notification.permission === 'granted'){
+      if(sub && pushPermOk()){
         if(pushTrouble === 'lost') pushTrouble = '';
         body.innerHTML = '<p class="notify-state"><span class="notify-on">● 이 기기에서 알림을 받고 있어요</span><br>' +
           '<span class="helper-text">잘 오는지 궁금하면 테스트 알림을 보내 보세요.</span></p>' + pushHelpHtml();
@@ -4723,7 +4757,8 @@
     var permP = permBefore === 'granted' ? Promise.resolve('granted') : Notification.requestPermission();
     Promise.resolve(permP).then(function(perm){
       permAsk = perm;
-      if(perm !== 'granted') throw new Error('permission ' + perm);
+      if(perm !== 'granted'){ setPushGrant(false); throw new Error('permission ' + perm); }
+      setPushGrant(true);
       return Promise.all([pushRegistration(), Promise.resolve(supabase.rpc('get_push_public_key'))]);
     }).then(function(arr){
       var keyRes = arr[1];
@@ -4746,8 +4781,8 @@
       if(btn) btn.textContent = '확인하는 중…';
       return verifyPush(reg);
     }).then(function(v){
-      logPushDiag('enable', { before: permBefore, ask: permAsk, old: hadOld ? 1 : 0, kept: v.kept ? 1 : 0, arrived: v.arrived });
-      pushTrouble = !v.kept ? 'lost' : ((v.arrived === 'timeout' || v.arrived === 'blocked') ? 'noarrive' : '');
+      logPushDiag('enable', { before: permBefore, ask: permAsk, old: hadOld ? 1 : 0, kept: v.kept ? 1 : 0, arrived: v.arrived, after: v.after, pp: v.pp, pq: v.pq });
+      pushTrouble = (!v.kept || !v.after) ? 'lost' : ((v.arrived === 'timeout' || v.arrived === 'blocked') ? 'noarrive' : '');
       showToast(pushTrouble ? '알림이 제대로 켜지지 않았어요. 안내를 확인해 주세요'
         : (v.arrived === 'shown' ? '알림을 켰어요. 테스트 알림이 도착했어요' : '이 기기에서 알림을 켰어요'));
       renderNotify(); updateNotifyBtn();
@@ -4784,6 +4819,7 @@
   function disablePush(btn){
     if(btn){ btn.disabled = true; }
     setPushWant(false);
+    setPushGrant(false);
     pushTrouble = '';
     currentPushSubscription().then(function(sub){
       if(!sub) return;
@@ -4803,19 +4839,19 @@
       return reg.pushManager.getSubscription().then(function(sub){
         var perm = Notification.permission;
         // 이미 알림을 켠 기기라면 로그인할 때마다 이 계정으로 다시 연결해요
-        if(sub && perm === 'granted'){
+        if(sub && pushPermOk()){
           setPushWant(true);
           return savePushSubscription(sub).then(function(){ dailyPushDiag('ok', {}); });
         }
         if(!pushWanted()) return null;
         // 전에 켜 둔 기기인데 연결이 끊겼어요. 권한이 살아 있으면 조용히 다시 이어요
-        if(perm === 'granted'){
+        if(pushPermOk()){
           return Promise.resolve(supabase.rpc('get_push_public_key')).then(function(k){
             if(k.error || !k.data) throw (k.error || new Error('no key'));
             return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(k.data) });
           }).then(savePushSubscription).then(function(){ logPushDiag('heal', {}); });
         }
-        dailyPushDiag('lost', { had: sub ? 1 : 0 });
+        dailyPushDiag('lost', { had: sub ? 1 : 0, perm0: perm });
         return null;
       });
     }).catch(function(err){
@@ -4900,7 +4936,7 @@
     try{ last = Number(localStorage.getItem(pushIntroKey()) || 0); }catch(e){}
     if(last && Date.now() - last < 7 * 86400000) return;
     currentPushSubscription().then(function(sub){
-      if(sub && pushSupported() && Notification.permission === 'granted') return;
+      if(sub && pushSupported() && pushPermOk()) return;
       if(anyOverlayOpen()) return;
       try{ localStorage.setItem(pushIntroKey(), String(Date.now())); }catch(e){}
       $('pushIntroOverlay').hidden = false;
@@ -9233,7 +9269,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-15.1';
+  var APP_VERSION = '2026-12-15.2';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
