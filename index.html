@@ -4662,7 +4662,7 @@
     var where = isIOSDevice()
       ? '아이폰 <b>설정 → 알림 → 매칭메이커</b>에서 <b>알림 허용</b>을 켜 주세요.'
       : (/Android/i.test(navigator.userAgent)
-        ? '휴대폰 <b>설정 → 애플리케이션 → 매칭메이커 → 알림</b>에서 <b>알림 허용</b>을 켜 주세요. (웹으로 쓰신다면 매칭메이커 대신 Chrome이에요) 방해 금지·절전 모드도 확인해 주세요.'
+        ? '휴대폰 <b>설정 → 애플리케이션 → Chrome → 알림</b>에서 <b>알림 허용</b>을 켜 주세요. 매칭메이커 알림은 Chrome을 통해 와서, Chrome 알림이 꺼져 있으면 받을 수 없어요. (목록에 매칭메이커가 따로 있으면 그것도 켜 주세요)'
         : '컴퓨터의 알림 설정에서 이 브라우저의 알림이 켜져 있는지, 방해 금지(집중 지원) 모드가 아닌지 확인해 주세요.');
     return '<p class="notify-warn"><b>' + (pushTrouble === 'lost' ? '알림을 켰지만 연결이 바로 끊겼어요.' : '알림은 켜졌는데 테스트 알림이 도착하지 않았어요.') + '</b><br>' +
       where + ' 그런 다음 아래 버튼을 다시 눌러 주세요.</p>';
@@ -4744,7 +4744,7 @@
       body.innerHTML = '<p class="notify-state">이 기기에서 알림이 <b>차단</b>돼 있어요.<br>' +
         (isIOSDevice() ? '아이폰 설정 → 알림 → 매칭메이커에서 알림을 허용해 주세요.'
           : (/Android/i.test(navigator.userAgent)
-            ? '휴대폰 <b>설정 → 애플리케이션 → 매칭메이커 → 알림</b>에서 <b>알림 허용</b>을 켠 뒤 앱을 다시 열어 주세요.<br><span class="helper-text">웹(Chrome)으로 쓰신다면 주소창 왼쪽 자물쇠 → 권한 → 알림을 허용으로 바꿔 주세요.</span>'
+            ? '휴대폰 <b>설정 → 애플리케이션 → Chrome → 알림</b>에서 <b>알림 허용</b>을 켠 뒤 앱을 다시 열어 주세요. 매칭메이커 알림은 Chrome을 통해 와요.<br><span class="helper-text">Chrome 알림이 이미 켜져 있다면, Chrome 설정 → 사이트 설정 → 알림에서 ui-won.github.io 를 허용으로 바꿔 주세요.</span>'
             : '주소창 왼쪽 자물쇠(사이트 설정) → 알림을 <b>허용</b>으로 바꾼 뒤 다시 열어 주세요.')) + '</p>';
       setNotifyActions('');
       return;
@@ -9289,7 +9289,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-15.3';
+  var APP_VERSION = '2026-12-15.4';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
