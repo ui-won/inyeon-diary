@@ -4666,7 +4666,27 @@
     for(var i = 0; i < b.length; i++){ var x = a[i] || 0; if(x !== b[i]) return x > b[i]; }
     return true;
   }
+  // Play 스토어 앱은 휴대폰의 기본 브라우저를 빌려서 열려요. Chrome이 아닌 브라우저(삼성 인터넷, Edge 등)로 열리면
+  // 알림 허용이 유지되지 않아서 알림을 보내는 순간 연결이 끊겨요 (2026-12-16 테스터 휴대폰에서 확인)
+  function twaOtherBrowser(){
+    var inApp = false;
+    try{ inApp = sessionStorage.getItem('mm_twa') === '1'; }catch(e){}
+    if(!inApp) return '';
+    var ua = navigator.userAgent || '';
+    if(/SamsungBrowser\//.test(ua)) return '삼성 인터넷';
+    if(/EdgA\//.test(ua)) return 'Edge';
+    if(/Whale\//.test(ua)) return '네이버 웨일';
+    if(/OPR\/|Firefox\/|DuckDuckGo\/|NAVER/.test(ua)) return '다른 브라우저';
+    return '';
+  }
+  function otherBrowserHelp(name){
+    return '이 휴대폰에서는 매칭메이커가 <b>' + name + '</b>' + (/[넷저]$/.test(name) ? '으로' : '로') + ' 열리고 있어서 알림이 켜지지 않아요. ' +
+      '휴대폰 <b>설정 → 애플리케이션 → 기본 앱 선택 → 브라우저 앱</b>에서 <b>Chrome</b>을 고른 뒤, 매칭메이커를 완전히 닫았다가 다시 열어 주세요. ' +
+      '다시 로그인한 다음 알림을 켜면 돼요.';
+  }
   function androidNotifyWhere(){
+    var other = twaOtherBrowser();
+    if(other) return otherBrowserHelp(other);
     var inApp = false;
     try{ inApp = sessionStorage.getItem('mm_twa') === '1'; }catch(e){}
     if(inApp && appAtLeast(installedAppVer, '1.0.4.0')){
@@ -4683,7 +4703,7 @@
         ? androidNotifyWhere()
         : '컴퓨터의 알림 설정에서 이 브라우저의 알림이 켜져 있는지, 방해 금지(집중 지원) 모드가 아닌지 확인해 주세요.');
     return '<p class="notify-warn"><b>' + (pushTrouble === 'lost' ? '알림을 켰지만 연결이 바로 끊겼어요.' : '알림은 켜졌는데 테스트 알림이 도착하지 않았어요.') + '</b><br>' +
-      where + ' 그런 다음 아래 버튼을 다시 눌러 주세요.</p>';
+      where + (twaOtherBrowser() ? '' : ' 그런 다음 아래 버튼을 다시 눌러 주세요.') + '</p>';
   }
   function savePushSubscription(sub){
     var j = sub.toJSON();
@@ -4762,7 +4782,7 @@
       body.innerHTML = '<p class="notify-state">이 기기에서 알림이 <b>차단</b>돼 있어요.<br>' +
         (isIOSDevice() ? '아이폰 설정 → 알림 → 매칭메이커에서 알림을 허용해 주세요.'
           : (/Android/i.test(navigator.userAgent)
-            ? androidNotifyWhere() + ' 그런 다음 앱을 다시 열어 주세요.'
+            ? androidNotifyWhere() + (twaOtherBrowser() ? '' : ' 그런 다음 앱을 다시 열어 주세요.')
             : '주소창 왼쪽 자물쇠(사이트 설정) → 알림을 <b>허용</b>으로 바꾼 뒤 다시 열어 주세요.')) + '</p>';
       setNotifyActions('');
       return;
@@ -4777,7 +4797,7 @@
           '<button type="button" class="btn btn-primary" data-push="test">테스트 알림 보내기</button>');
       } else {
         body.innerHTML = '<p class="notify-state">알림을 켜면 앱을 닫아 둬도 새 소식을 휴대폰으로 바로 알려드려요.<br>' +
-          '<span class="helper-text">버튼을 누르고 나오는 창에서 <b>허용</b>을 눌러 주세요.</span></p>' + (pushTrouble === 'lost' ? pushHelpHtml() : '');
+          '<span class="helper-text">버튼을 누르고 나오는 창에서 <b>허용</b>을 눌러 주세요.</span></p>' + (pushTrouble === 'lost' ? pushHelpHtml() : (twaOtherBrowser() ? '<p class="notify-warn">' + otherBrowserHelp(twaOtherBrowser()) + '</p>' : ''));
         setNotifyActions('<button type="button" class="btn btn-primary" data-push="enable">이 기기에서 알림 켜기</button>');
       }
     });
@@ -9310,7 +9330,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-16.1';
+  var APP_VERSION = '2026-12-16.2';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
