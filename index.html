@@ -4872,7 +4872,8 @@
   function syncPushOnStart(){
     initPushArrival();
     installedAppVersion().then(function(v){ installedAppVer = v; });
-    if(!pushSupported()){ updateNotifyBtn(); return; }
+    updateNotifyBtn();
+    if(!pushSupported()) return;
     pushRegistration().then(function(reg){
       if(!reg) return null;
       return reg.pushManager.getSubscription().then(function(sub){
@@ -4883,8 +4884,9 @@
           return savePushSubscription(sub).then(function(){ dailyPushDiag('ok', {}); });
         }
         if(!pushWanted()) return null;
-        // 전에 켜 둔 기기인데 연결이 끊겼어요. 권한이 살아 있으면 조용히 다시 이어요
-        if(pushPermOk()){
+        // 전에 켜 둔 기기인데 연결이 끊겼어요. 권한이 확실히 살아 있을 때만 조용히 다시 이어요
+        // (권한이 'default'일 때 다시 이으려 하면 앱을 열 때마다 허용 창이 떠요)
+        if(perm === 'granted'){
           return Promise.resolve(supabase.rpc('get_push_public_key')).then(function(k){
             if(k.error || !k.data) throw (k.error || new Error('no key'));
             return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(k.data) });
@@ -9308,7 +9310,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-15.5';
+  var APP_VERSION = '2026-12-16.1';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
