@@ -765,6 +765,24 @@
   .acct-actions{ margin:0 !important; padding:0 12px 12px; }
   .acct-bulk{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--muted); background:var(--surface-2); border-radius:10px; padding:8px 10px; }
   .acct-bulk span{ flex:1; min-width:160px; }
+  /* 로그인 도움 요청: 처리할 것만 한 줄씩 */
+  .help-n{ display:inline-block; min-width:20px; padding:1px 7px; margin-left:4px; border-radius:999px; background:var(--accent); color:#fff; font-size:12px; text-align:center; vertical-align:1px; }
+  .help-n:empty{ display:none; }
+  .help-list{ display:flex; flex-direction:column; gap:6px; }
+  .help-row{ display:flex; flex-direction:column; gap:3px; padding:9px 11px; border-radius:10px; background:var(--bg); border:1px solid var(--line); }
+  .help-l1{ display:flex; align-items:baseline; gap:8px; }
+  .help-l1 b{ font-size:14px; }
+  .help-date{ font-size:12px; color:var(--muted); }
+  .help-l2{ display:flex; gap:4px 12px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); }
+  .help-l2 b{ color:var(--ink); }
+  .help-l2 .warn{ color:var(--accent); font-weight:700; }
+  .help-note{ font-size:12.5px; color:var(--ink); }
+  .help-actions{ display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; margin-top:2px; }
+  .help-actions .btn{ padding:6px 12px; font-size:13px; }
+  .help-done{ font-size:12.5px; color:var(--muted); margin-top:2px; }
+  .help-done summary{ cursor:pointer; padding:4px 2px; }
+  .help-done-row{ display:flex; gap:10px; padding:3px 2px; border-top:1px dashed var(--line); }
+  .help-done-row span:first-child{ color:var(--ink); min-width:56px; }
   .notify-steps{ margin:0 0 12px; padding-left:22px; font-size:15px; line-height:1.75; }
   .notify-steps b{ color:var(--accent); }
   .notify-what-title{ font-size:13px; font-weight:700; color:var(--muted); margin:14px 0 4px; }
@@ -1871,11 +1889,11 @@
     </div>
     <div class="card" id="helpAdmin" data-acct-group="list" style="padding:14px 16px;" hidden>
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-        <b style="font-size:15px;">로그인 도움 요청</b>
-        <button class="btn" id="btnHelpRefresh" type="button">새로고침</button>
+        <b style="font-size:15px;">로그인 도움 요청 <span class="help-n" id="helpOpenN"></span></b>
+        <button class="btn btn-ghost" id="btnHelpRefresh" type="button">새로고침</button>
       </div>
-      <p class="helper-text" style="margin:6px 0 10px;">아이디나 비밀번호를 잊은 주선자가 보낸 요청이에요. 본인이 맞는지 확인한 뒤 아이디를 알려주고, 필요하면 아래 목록에서 임시 비밀번호를 발급해 주세요.</p>
-      <div id="helpList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <p class="helper-text" style="margin:4px 0 8px;">본인이 맞는지 확인하고 아이디를 알려 주세요. 비밀번호를 잊었다면 '임시 비밀번호'를 눌러요.</p>
+      <div id="helpList" class="help-list"></div>
     </div>
     <div class="card" id="annAdmin" data-acct-group="ann" style="padding:14px 16px;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
@@ -4233,22 +4251,37 @@
       if(res.error) throw res.error;
       var rows = res.data || [];
       var open = rows.filter(function(h){ return h.status === 'open'; });
-      $('helpAdmin').hidden = rows.length === 0;
-      $('helpList').innerHTML = rows.length ? rows.map(function(h){
+      // 처리할 요청만 한 줄씩 보여주고, 처리한 요청은 접어 둬요. 처리할 게 없으면 카드를 숨겨요
+      $('helpAdmin').hidden = open.length === 0;
+      $('helpOpenN').textContent = open.length ? String(open.length) : '';
+      var done = rows.filter(function(h){ return h.status !== 'open'; });
+      var findProfile = function(h){
+        if(!h.match_login) return null;
+        return profiles.filter(function(p){ return p.email === h.match_login; })[0] || null;
+      };
+      var openHtml = open.map(function(h){
         var who = loginEmailToName(h.match_login || '');
-        return '<div class="card" style="padding:10px 12px; background:var(--bg);">' +
-          '<div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">' +
-            '<b style="font-size:14px;">' + esc(h.real_name || '') + (h.status === 'open' ? '' : ' <span style="font-weight:500; color:var(--muted);">· 처리됨</span>') + '</b>' +
-            (h.status === 'open' ? '<button class="btn btn-ghost" type="button" data-help-done="' + h.id + '" style="flex:none;">처리 완료</button>' : '') +
-          '</div>' +
-          '<div style="font-size:13.5px; margin-top:4px;">연락처 ' + esc(h.contact || '') + '</div>' +
-          (h.note ? '<div style="font-size:13px; color:var(--muted); margin-top:2px;">' + esc(h.note) + '</div>' : '') +
-          '<div class="helper-text" style="margin:6px 0 0;">' +
-            (who ? '찾은 계정: 아이디 <b>' + esc(who) + '</b>' + (h.match_display && h.match_display !== who ? ' · 보이는 이름 ' + esc(h.match_display) : '') : '<span class="warn">같은 실명의 주선자를 못 찾았어요</span>') +
-            ' · ' + esc(fmtShortDate(String(h.created_at || '').slice(0, 10))) +
+        var prof = findProfile(h);
+        var acct = who
+          ? '아이디 <b>' + esc(who) + '</b>' + (h.match_display && h.match_display !== who ? ' · ' + esc(h.match_display) : '')
+          : '<span class="warn">같은 실명의 주선자를 못 찾았어요</span>';
+        return '<div class="help-row">' +
+          '<div class="help-l1"><b>' + esc(h.real_name || '(이름 없음)') + '</b><span class="help-date">' + esc(fmtShortDate(String(h.created_at || '').slice(0, 10))) + '</span></div>' +
+          '<div class="help-l2"><span>연락처 ' + esc(h.contact || '-') + '</span><span>' + acct + '</span></div>' +
+          (h.note ? '<div class="help-note">' + esc(h.note.length > 80 ? h.note.slice(0, 80) + '…' : h.note) + '</div>' : '') +
+          '<div class="help-actions">' +
+            (prof && prof.role !== 'admin' ? '<button class="btn" type="button" data-help-pw="' + esc(prof.id) + '">임시 비밀번호</button>' : '') +
+            '<button class="btn btn-primary" type="button" data-help-done="' + h.id + '">처리 완료</button>' +
           '</div>' +
         '</div>';
-      }).join('') : '';
+      }).join('');
+      var doneHtml = done.length
+        ? '<details class="help-done"><summary>처리한 요청 ' + done.length + '건</summary>' + done.slice(0, 30).map(function(h){
+            var who = loginEmailToName(h.match_login || '');
+            return '<div class="help-done-row"><span>' + esc(h.real_name || '') + '</span><span>' + esc(who || '계정 못 찾음') + '</span><span>' + esc(fmtShortDate(String(h.created_at || '').slice(0, 10))) + '</span></div>';
+          }).join('') + '</details>'
+        : '';
+      $('helpList').innerHTML = openHtml + doneHtml;
     }).catch(function(err){ console.error('help', err); });
   }
   function resolveHelp(id){
@@ -9156,7 +9189,9 @@
     $('btnHelpRefresh').addEventListener('click', renderHelpList);
     $('helpList').addEventListener('click', function(e){
       var b = e.target.closest ? e.target.closest('[data-help-done]') : null;
-      if(b) resolveHelp(b.getAttribute('data-help-done'));
+      if(b){ b.disabled = true; resolveHelp(b.getAttribute('data-help-done')); return; }
+      var pw = e.target.closest ? e.target.closest('[data-help-pw]') : null;
+      if(pw){ var hp = profileById(pw.getAttribute('data-help-pw')); if(hp) openTempPw(hp); }
     });
     $('acctSearch').addEventListener('input', renderAccounts);
     $('annAck').addEventListener('click', ackAnn);
@@ -9517,7 +9552,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-29.2';
+  var APP_VERSION = '2026-12-29.3';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
