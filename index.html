@@ -305,6 +305,10 @@
   .request-box{ display:flex; flex-direction:column; gap:6px; font-size:13px; background:var(--warn-soft); color:var(--ink); border-radius:10px; padding:10px 12px; }
   .request-box .request-actions{ display:flex; gap:6px; flex-wrap:wrap; }
   .consent-chips{ display:flex; gap:6px; flex-wrap:wrap; }
+  .checked-row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .checked-help{ font-size:12px; color:var(--muted); flex:1 1 180px; }
+  .checked-note{ display:flex; gap:6px; align-items:flex-start; font-size:12.5px; color:var(--success); background:var(--success-soft); border-radius:8px; padding:6px 10px; }
+  .checked-note .checked-ic{ font-weight:800; }
   .account-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
   .account-row .account-main{ flex:1; min-width:160px; }
   .account-row .account-name{ font-weight:700; font-size:14.5px; }
@@ -5121,7 +5125,8 @@
       closedAt: row.closed_at || null,
       outcome: row.outcome || '',
       outcomeAt: row.outcome_at || null,
-      outcomeAskedAt: row.outcome_asked_at || null
+      outcomeAskedAt: row.outcome_asked_at || null,
+      proposerCheckedAt: row.proposer_checked_at || null
     };
   }
   // a_name / b_name 은 데이터베이스가 코드네임으로 채워요
@@ -6154,6 +6159,7 @@
       var statusBadges = '';
       if(pendingMine.length) statusBadges += '<span class="badge badge-warn" style="margin-right:6px;">받은 요청</span>';
       if(toSend.length) statusBadges += '<span class="badge badge-warn" style="margin-right:6px;">링크 보낼 차례</span>';
+      if(x.proposerCheckedAt && consentWaiting(x)) statusBadges += '<span class="badge badge-success" style="margin-right:6px;">관심 확인됨</span>';
       if(declined) statusBadges += '<span class="badge badge-danger" style="margin-right:6px;">상대측 거절</span>';
       else if(!x.approved) statusBadges += (x.aConsent === 'pending' || x.bConsent === 'pending')
         ? '<span class="badge badge-warn" style="margin-right:6px;">상대 담당 수락 대기</span>'
@@ -6180,6 +6186,7 @@
         requestHtml =
           '<div class="request-box">' +
             '<div><b>'+esc(ownerName(x.createdBy))+'</b> 님이 내 담당 <b>'+esc(mine ? displayName(mine) : '')+'</b> 님과 <b>'+esc(other ? displayName(other) : '')+'</b>'+(otherBits.length ? ' ('+esc(otherBits.join(' · '))+')' : '')+' 매칭을 요청했어요.</div>' +
+            checkedNoteHtml(x) +
             '<div class="reveal-hint">' + (matchWaitsAdmin(x) ? '수락하고 관리자가 승인하면' : '수락하면 바로 시작돼서') + ', 각 담당 주선자가 참가자에게 결정 링크를 보내요. 두 참가자가 모두 만나보기로 하면 이름·연락처가 공개돼요.</div>' +
             '<div class="request-actions">' +
               '<button class="btn btn-primary" type="button" data-action="accept-match" data-id="'+esc(x.id)+'">수락</button>' +
@@ -6300,6 +6307,7 @@
           (subBits.length ? '<div class="match-sub">'+subBits.map(esc).join(' · ')+'</div>' : '') +
           chipsHtml +
           requestHtml +
+          (pendingMine.length ? '' : (checkedToggleHtml(x) || (isCreator ? '' : checkedNoteHtml(x)))) +
           decisionHtml +
           revealHtml +
           outcomeHtml(x) +
@@ -6406,6 +6414,49 @@
   }
   function consentLabel(c){
     return c === 'pending' ? '수락 대기' : (c === 'accepted' ? '수락' : (c === 'declined' ? '거절' : ''));
+  }
+  // 제안한 주선자가 자기 담당 참가자에게 미리 관심을 확인했다는 표시 (migration_v39)
+  function proposerSide(x){
+    if(!x.createdBy) return '';
+    var a = memberById(x.aId), b = memberById(x.bId);
+    if(a && a.ownerId === x.createdBy) return 'a';
+    if(b && b.ownerId === x.createdBy) return 'b';
+    return '';
+  }
+  function consentWaiting(x){ return (x.aConsent === 'pending' || x.bConsent === 'pending') && !matchClosed(x); }
+  function proposerMember(x){
+    var side = proposerSide(x);
+    return side ? memberById(side === 'a' ? x.aId : x.bId) : null;
+  }
+  function checkedNoteHtml(x){
+    if(!x.proposerCheckedAt || !consentWaiting(x)) return '';
+    var pm = proposerMember(x);
+    return '<div class="checked-note"><span class="checked-ic" aria-hidden="true">✓</span><span>요청한 주선자가 <b>'+esc(pm ? displayName(pm) : '자기 담당 참가자')+'</b> 님에게 미리 물어봤고, 관심이 있다고 해요.</span></div>';
+  }
+  function checkedToggleHtml(x){
+    var me = myId();
+    if(!me || x.createdBy !== me || !proposerSide(x) || !consentWaiting(x)) return '';
+    var pm = proposerMember(x);
+    var who = esc(pm ? displayName(pm) : '내 참가자');
+    if(x.proposerCheckedAt){
+      return '<div class="checked-row"><span class="badge badge-success">'+who+' 님 관심 확인함</span>' +
+        '<button class="btn btn-ghost" type="button" data-action="uncheck-proposer" data-id="'+esc(x.id)+'">표시 빼기</button></div>';
+    }
+    return '<div class="checked-row"><button class="btn" type="button" data-action="check-proposer" data-id="'+esc(x.id)+'">'+who+' 님에게 미리 물어봤어요</button>' +
+      '<span class="checked-help">표시하면 상대 담당 주선자에게 \'관심 확인됨\'으로 보여서 더 빨리 답할 수 있어요</span></div>';
+  }
+  function setProposerChecked(id, on, btn){
+    if(btn) btn.disabled = true;
+    Promise.resolve(supabase.rpc('set_proposer_checked', { p_match: id, p_on: on })).then(function(res){
+      if(res.error) throw res.error;
+      showToast(on ? '표시했어요. 상대 담당 주선자에게 \'관심 확인됨\'으로 보여요' : '표시를 뺐어요');
+      return refetchMatches();
+    }).catch(function(err){
+      console.error(err);
+      if(btn) btn.disabled = false;
+      var msg = (err && err.message) || '';
+      showToast(/[가-힣]/.test(msg) && msg.length < 60 ? msg : '저장하지 못했어요. 다시 시도해 주세요.');
+    });
   }
   function consentChip(member, consent, createdBy){
     if(consent === 'none' || !member || !member.ownerId || member.ownerId === createdBy) return '';
@@ -8928,6 +8979,8 @@
       if(btn.dataset.action === 'approve-match') setMatchApproval(id, true);
       if(btn.dataset.action === 'send-offer') openOfferLink(id, btn.dataset.side);
       if(btn.dataset.action === 'accept-match') respondMatch(id, true);
+      if(btn.dataset.action === 'check-proposer') setProposerChecked(id, true, btn);
+      if(btn.dataset.action === 'uncheck-proposer') setProposerChecked(id, false, btn);
       if(btn.dataset.action === 'decline-match') respondMatch(id, false);
       if(btn.dataset.action === 'unapprove-match') setMatchApproval(id, false);
       if(btn.dataset.action === 'close-match') openCloseMatch(id);
@@ -9330,7 +9383,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-16.2';
+  var APP_VERSION = '2026-12-29.1';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
