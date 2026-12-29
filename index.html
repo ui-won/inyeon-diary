@@ -733,6 +733,38 @@
   .acct-act b{ color:var(--ink); font-weight:700; }
   .acct-act .warn{ color:var(--accent); font-weight:700; }
   .acct-sort{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 4px; font-size:13px; color:var(--muted); }
+  /* 주선자 관리: 탭·걸러 보기·한 줄 목록 */
+  .acct-off{ display:none !important; }
+  .acct-tabs{ align-self:flex-start; }
+  .acct-filters{ display:flex; gap:6px; flex-wrap:wrap; }
+  .acct-chip{ font-size:13px; padding:5px 11px; }
+  .acct-chip b{ margin-left:2px; font-weight:800; }
+  .acct-chip.is-warn b{ color:var(--accent); }
+  .acct-chip[aria-pressed="true"] b{ color:inherit; }
+  .acct-list{ display:flex; flex-direction:column; gap:6px; }
+  .acct-group-title{ font-size:12.5px; font-weight:700; color:var(--muted); margin:6px 2px 0; }
+  .acct-group-title b{ color:var(--ink); }
+  .acct-row{ display:block; padding:0; }
+  .acct-row.is-pending{ border-color:var(--warn); background:var(--warn-soft); }
+  .acct-head{ display:flex; align-items:center; gap:8px; padding:10px 12px; }
+  .acct-toggle{ appearance:none; border:none; background:transparent; font:inherit; color:inherit; text-align:left; cursor:pointer; flex:1; min-width:0; padding:0; display:flex; flex-direction:column; gap:3px; }
+  .acct-l1{ display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; }
+  .acct-name{ font-weight:700; font-size:14.5px; }
+  .acct-real{ font-size:12.5px; color:var(--muted); }
+  .acct-role{ font-size:11px; padding:2px 7px; }
+  .acct-l2{ display:flex; gap:10px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); }
+  .acct-l2 b{ color:var(--ink); font-weight:700; }
+  .acct-issues{ display:flex; gap:4px; flex-wrap:wrap; }
+  .acct-issue{ font-size:11.5px; font-weight:700; color:var(--warn); background:var(--warn-soft); border-radius:999px; padding:2px 8px; }
+  .acct-row.is-pending .acct-issue{ background:var(--surface); }
+  .acct-chev{ color:var(--muted); font-size:12px; flex:none; width:14px; text-align:center; }
+  .acct-quick{ flex:none; padding:6px 14px; }
+  .acct-detail{ display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; padding:2px 12px 10px; font-size:13px; }
+  .acct-detail dt{ color:var(--muted); }
+  .acct-detail dd{ margin:0; word-break:break-all; }
+  .acct-actions{ margin:0 !important; padding:0 12px 12px; }
+  .acct-bulk{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--muted); background:var(--surface-2); border-radius:10px; padding:8px 10px; }
+  .acct-bulk span{ flex:1; min-width:160px; }
   .notify-steps{ margin:0 0 12px; padding-left:22px; font-size:15px; line-height:1.75; }
   .notify-steps b{ color:var(--accent); }
   .notify-what-title{ font-size:13px; font-weight:700; color:var(--muted); margin:14px 0 4px; }
@@ -1814,9 +1846,15 @@
   </section>
 
   <!-- ================= ACCOUNTS PANEL (admin) ================= -->
-  <section id="panel-accounts" class="admin-only" role="tabpanel" aria-labelledby="tabBtn-accounts" style="display:none; flex-direction:column; gap:14px;">
+  <section id="panel-accounts" class="admin-only" data-acct="list" role="tabpanel" aria-labelledby="tabBtn-accounts" style="display:none; flex-direction:column; gap:14px;">
     <h2 class="page-title">주선자 관리</h2>
-    <div class="card" id="adminSummary" style="padding:14px 16px;">
+    <div class="seg-group acct-tabs" id="acctTabs" role="tablist" aria-label="주선자 관리 보기">
+      <button type="button" class="seg-btn" role="tab" data-acct-tab="list" aria-pressed="true" aria-selected="true">주선자<span class="seg-n" id="acctTabN"></span></button>
+      <button type="button" class="seg-btn" role="tab" data-acct-tab="ann" aria-pressed="false" aria-selected="false">공지</button>
+      <button type="button" class="seg-btn" role="tab" data-acct-tab="sum" aria-pressed="false" aria-selected="false">운영 요약</button>
+      <button type="button" class="seg-btn" role="tab" data-acct-tab="set" aria-pressed="false" aria-selected="false">설정·도구</button>
+    </div>
+    <div class="card" id="adminSummary" data-acct-group="sum" style="padding:14px 16px;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
         <b style="font-size:15px;">운영 요약</b>
         <button class="btn" id="btnExportXlsx" type="button">엑셀로 내려받기</button>
@@ -1824,14 +1862,14 @@
       <div id="adminSummaryBody" class="sum-grid"></div>
       <p class="helper-text" style="margin:0;">엑셀 파일에는 참가자 이름·연락처가 들어 있어요. 내려받은 파일은 안전한 곳에 보관하고, 필요 없으면 지워 주세요.</p>
     </div>
-    <div class="card" id="leaveAdmin" style="padding:14px 16px;" hidden>
+    <div class="card" id="leaveAdmin" data-acct-group="list" style="padding:14px 16px;" hidden>
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
         <b style="font-size:15px;">회원 탈퇴 요청</b>
       </div>
       <p class="helper-text" style="margin:6px 0 10px;">담당 참가자가 있으면 먼저 다른 주선자에게 넘기거나 그대로 두고, "계정 삭제"를 눌러 주세요. 로그인 정보까지 완전히 지워지고 되돌릴 수 없어요.</p>
       <div id="leaveList" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
-    <div class="card" id="helpAdmin" style="padding:14px 16px;" hidden>
+    <div class="card" id="helpAdmin" data-acct-group="list" style="padding:14px 16px;" hidden>
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
         <b style="font-size:15px;">로그인 도움 요청</b>
         <button class="btn" id="btnHelpRefresh" type="button">새로고침</button>
@@ -1839,7 +1877,7 @@
       <p class="helper-text" style="margin:6px 0 10px;">아이디나 비밀번호를 잊은 주선자가 보낸 요청이에요. 본인이 맞는지 확인한 뒤 아이디를 알려주고, 필요하면 아래 목록에서 임시 비밀번호를 발급해 주세요.</p>
       <div id="helpList" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
-    <div class="card" id="annAdmin" style="padding:14px 16px;">
+    <div class="card" id="annAdmin" data-acct-group="ann" style="padding:14px 16px;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
         <b style="font-size:15px;">공지사항</b>
         <button class="btn" id="btnAnnRefresh" type="button">새로고침</button>
@@ -1851,11 +1889,11 @@
       <button class="btn btn-primary" id="btnAnnPost" type="button">공지 올리기</button>
       <div id="annList" style="display:flex; flex-direction:column; gap:8px; margin-top:14px;"></div>
     </div>
-    <div class="toolbar">
-      <p class="helper-text" style="margin:0; flex:1;">주선자가 가입하면 여기서 승인해 주세요. 승인된 주선자는 참가자를 가명으로만 보고, 두 사람이 모두 만나보기로 한 본인 매칭에서만 이름·연락처를 볼 수 있어요.</p>
+    <div class="toolbar" data-acct-group="list">
+      <p class="helper-text" style="margin:0; flex:1;">가입한 주선자를 승인하고 활동을 살펴봐요. 이름을 누르면 아이디·가입일과 비밀번호 초기화·삭제가 나와요.</p>
       <button class="btn" id="btnRefreshAccounts" type="button">새로고침</button>
     </div>
-    <div class="card" style="padding:12px 14px;">
+    <div class="card" data-acct-group="set" style="padding:12px 14px;">
       <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer;">
         <input type="checkbox" id="setMatchApproval" style="width:20px; height:20px; margin-top:2px; accent-color:var(--accent); flex:none;">
         <span style="flex:1;">
@@ -1864,7 +1902,7 @@
         </span>
       </label>
     </div>
-    <div class="card" style="padding:12px 14px;">
+    <div class="card" data-acct-group="set" style="padding:12px 14px;">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between;">
         <div style="flex:1; min-width:200px;">
           <b>사진 용량 줄이기</b>
@@ -1874,7 +1912,7 @@
       </div>
       <p class="helper-text" id="photoOptStatus" hidden style="margin:8px 0 0; font-weight:600;"></p>
     </div>
-    <div class="card" style="padding:12px 14px;">
+    <div class="card" data-acct-group="set" style="padding:12px 14px;">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between;">
         <div style="flex:1; min-width:200px;">
           <b>안 쓰는 사진 정리</b>
@@ -1891,12 +1929,13 @@
       </div>
       <p class="helper-text" id="orphanStatus" hidden style="margin:8px 0 0; font-weight:600;"></p>
     </div>
-    <div class="card" style="padding:12px 14px;">
+    <div class="card" data-acct-group="set" style="padding:12px 14px;">
       <b>주선자 독려</b>
       <p class="helper-text" style="margin:4px 0 0;">쪽지를 한 번에 보내요. 받는 사람마다 따로 가고, 알림을 켠 주선자에게는 휴대폰 알림도 함께 가요. 내용은 보내기 전에 고칠 수 있어요.</p>
       <div class="enc-btns" id="encBtns"></div>
     </div>
-    <div class="acct-sort" id="acctSort">정렬
+    <div class="acct-filters" id="acctFilters" data-acct-group="list" role="group" aria-label="주선자 걸러 보기"></div>
+    <div class="acct-sort" id="acctSort" data-acct-group="list">
       <input type="search" class="field-input" id="acctSearch" placeholder="이름·실명·아이디로 찾기" style="width:auto; flex:1; min-width:140px;" autocomplete="off">
       <select class="select-input" id="acctSortSel" style="width:auto;">
         <option value="activity">활동 많은 순</option>
@@ -1904,8 +1943,8 @@
         <option value="recent">최근 가입순</option>
       </select>
     </div>
-    <div id="accountsList" style="display:flex; flex-direction:column; gap:10px;"></div>
-    <p class="helper-text" id="accountsEmpty" hidden>아직 가입한 주선자가 없어요.</p>
+    <div id="accountsList" class="acct-list" data-acct-group="list"></div>
+    <p class="helper-text" id="accountsEmpty" data-acct-group="list" hidden>아직 가입한 주선자가 없어요.</p>
   </section>
 </div>
 
@@ -6515,20 +6554,129 @@
       if(changed) renderAccounts();
     }).catch(function(err){ console.error('push status error', err); });
   }
+  /* 주선자 관리: 탭(주선자·공지·운영 요약·설정), 걸러 보기, 한 줄 목록 */
+  var acctTab = 'list', acctFilter = 'all', acctOpen = {};
+  try{ acctTab = localStorage.getItem('mm_acct_tab') || 'list'; }catch(e){}
+  if(['list','ann','sum','set'].indexOf(acctTab) < 0) acctTab = 'list';
+  function setAcctTab(t){
+    acctTab = t;
+    try{ localStorage.setItem('mm_acct_tab', t); }catch(e){}
+    var panel = $('panel-accounts');
+    if(!panel) return;
+    panel.setAttribute('data-acct', t);
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-acct-group]'), function(el){
+      el.classList.toggle('acct-off', el.getAttribute('data-acct-group') !== t);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#acctTabs [data-acct-tab]'), function(b){
+      var on = b.getAttribute('data-acct-tab') === t;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+  // 걸러 보기: 독려 쪽지 종류(BULK_KINDS)와 같은 기준이면 그 사람들에게 바로 쪽지를 보낼 수 있어요
+  var ACCT_FILTERS = [
+    { key:'all', label:'전체' },
+    { key:'pending', label:'승인 대기', warn:true, pick:function(p){ return !p.approved; } },
+    { key:'nopush', label:'알림 꺼짐', warn:true, bulk:'nopush', mmOnly:true, pick:function(p){ return p.approved && pushStatusLoaded && !pushStatus[p.id]; } },
+    { key:'noowned', label:'담당 없음', warn:true, bulk:'noowned', mmOnly:true, pick:function(p, act){ return p.approved && !act.owned[p.id]; } },
+    { key:'nomatch', label:'제안 없음', warn:true, bulk:'nomatch', mmOnly:true, pick:function(p, act){ return p.approved && act.owned[p.id] && !act.made[p.id]; } },
+    { key:'noguide', label:'가이드·약속 전', warn:true, mmOnly:true, pick:function(p){ return p.approved && (!p.guide_read_at || !p.pledge_at); } }
+  ];
+  function acctFilterDef(k){ return ACCT_FILTERS.filter(function(f){ return f.key === k; })[0] || ACCT_FILTERS[0]; }
+  function acctPick(f, p, act){
+    if(!f.pick) return true;
+    if(f.mmOnly && p.role !== 'matchmaker') return false;
+    return !!f.pick(p, act);
+  }
+  // 챙겨야 할 것만 짧게 (괜찮은 상태는 표시하지 않아요)
+  function acctIssues(p, act){
+    if(!p.approved || p.role !== 'matchmaker') return [];
+    var out = [];
+    if(pushStatusLoaded && !pushStatus[p.id]) out.push('알림 꺼짐');
+    if(!act.owned[p.id]) out.push('담당 없음');
+    else if(!act.made[p.id]) out.push('제안 없음');
+    if(!p.guide_read_at) out.push('가이드 전');
+    if(!p.pledge_at) out.push('약속 전');
+    return out;
+  }
+  function acctRowHtml(p, act){
+    var open = !!acctOpen[p.id];
+    var roleLabel = ROLE_LABEL[p.role] || p.role;
+    var name = '<span class="acct-name">' + esc(p.display_name || '(이름 없음)') + '</span>' +
+      (p.real_name && p.real_name !== p.display_name ? '<span class="acct-real">' + esc(p.real_name) + '</span>' : '') +
+      (p.role === 'admin' ? '<span class="badge badge-info acct-role">' + esc(roleLabel) + '</span>' : '');
+    var joined = p.created_at ? fmtShortDate(String(p.created_at).slice(0, 10)) + ' 가입' : '';
+    var line;
+    if(!p.approved){
+      line = '<span>' + esc(joined || '가입') + ' · 승인 기다림</span>';
+    } else if(p.role === 'matchmaker'){
+      line = '<span>담당 <b>' + (act.owned[p.id] || 0) + '</b></span><span>제안 <b>' + (act.made[p.id] || 0) + '</b></span>' +
+        (act.last[p.id] ? '<span>마지막 제안 ' + esc(fmtShortDate(String(act.last[p.id]).slice(0, 10))) + '</span>' : '');
+    } else {
+      line = '<span>' + esc(joined) + '</span>';
+    }
+    var issues = acctIssues(p, act).map(function(t){ return '<span class="acct-issue">' + esc(t) + '</span>'; }).join('');
+    var quick = !p.approved ? '<button class="btn btn-primary acct-quick" type="button" data-action="approve-account" data-id="' + esc(p.id) + '">승인</button>' : '';
+    var head =
+      '<div class="acct-head">' +
+        '<button type="button" class="acct-toggle" data-acct-toggle="' + esc(p.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+          '<span class="acct-l1">' + name + '</span>' +
+          '<span class="acct-l2">' + line + '</span>' +
+          (issues ? '<span class="acct-issues">' + issues + '</span>' : '') +
+        '</button>' +
+        quick +
+        '<span class="acct-chev" aria-hidden="true">' + (open ? '▴' : '▾') + '</span>' +
+      '</div>';
+    if(!open) return '<div class="account-row acct-row' + (p.approved ? '' : ' is-pending') + '" data-id="' + esc(p.id) + '">' + head + '</div>';
+    var ps = pushStatus[p.id];
+    var det = [];
+    var loginId = loginEmailToName(p.email);
+    det.push(['아이디', loginId || p.email || '-']);
+    det.push(['가입', p.created_at ? fmtDate(String(p.created_at).slice(0, 10)) : '-']);
+    det.push(['상태', p.approved ? roleLabel + ' · 승인됨' : '승인 대기']);
+    if(p.approved) det.push(['휴대폰 알림', !pushStatusLoaded ? '확인 중' : (ps ? '켬' + (ps.devices > 1 ? ' · 기기 ' + ps.devices + '대' : '') : '꺼짐')]);
+    if(p.approved && p.role === 'matchmaker'){
+      det.push(['가이드', p.guide_read_at ? fmtShortDate(String(p.guide_read_at).slice(0, 10)) + ' 읽음' : '안 읽음']);
+      det.push(['보호 약속', p.pledge_at ? fmtShortDate(String(p.pledge_at).slice(0, 10)) + ' 동의' : '아직']);
+      if(act.owned[p.id] && !act.made[p.id]) det.push(['활동', '담당은 있는데 아직 제안이 없어요']);
+    }
+    var actions = p.approved
+      ? '<button class="btn" type="button" data-action="unapprove-account" data-id="' + esc(p.id) + '">승인 취소</button>'
+      : '<button class="btn btn-primary" type="button" data-action="approve-account" data-id="' + esc(p.id) + '">승인</button>';
+    if(p.role !== 'admin') actions += '<button class="btn" type="button" data-action="reset-password" data-id="' + esc(p.id) + '">비밀번호 초기화</button>';
+    actions += '<button class="btn btn-danger-ghost" type="button" data-action="remove-account" data-id="' + esc(p.id) + '">삭제</button>';
+    return '<div class="account-row acct-row is-open' + (p.approved ? '' : ' is-pending') + '" data-id="' + esc(p.id) + '">' + head +
+      '<dl class="acct-detail">' + det.map(function(d){ return '<dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd>'; }).join('') + '</dl>' +
+      '<div class="card-actions acct-actions">' + actions + '</div>' +
+    '</div>';
+  }
   function renderAccounts(){
     if(!isAdmin()) return;
+    setAcctTab(acctTab);
     var pendingCount = profiles.filter(function(p){ return !p.approved; }).length;
     $('pendingAccountCount').textContent = String(pendingCount);
     $('pendingAccountCount').hidden = pendingCount === 0;
     var listEl = $('accountsList');
-    var others = profiles.filter(function(p){ return !currentUser || p.id !== currentUser.id; });
+    var everyone = profiles.filter(function(p){ return !currentUser || p.id !== currentUser.id; });
+    var act = mmActivity();
+    renderEncBtns();
+    $('acctTabN').textContent = String(everyone.length);
+    // 걸러 보기 버튼 (0명인 칸은 숨겨요, 고른 칸은 남겨요)
+    var fdef = acctFilterDef(acctFilter);
+    $('acctFilters').innerHTML = ACCT_FILTERS.map(function(f){
+      var n = everyone.filter(function(p){ return acctPick(f, p, act); }).length;
+      if(f.key !== 'all' && !n && f.key !== acctFilter) return '';
+      if(f.key === 'nopush' && !pushStatusLoaded) return '';
+      return '<button type="button" class="chip acct-chip' + (f.warn && n ? ' is-warn' : '') + '" data-acct-filter="' + f.key + '" aria-pressed="' + (f.key === acctFilter ? 'true' : 'false') + '">' +
+        esc(f.label) + ' <b>' + n + '</b></button>';
+    }).join('');
     var q = (($('acctSearch') && $('acctSearch').value) || '').trim().toLowerCase().replace(/\s+/g, '');
+    var others = everyone.filter(function(p){ return acctPick(fdef, p, act); });
     if(q) others = others.filter(function(p){
       return [(p.display_name || ''), (p.real_name || ''), (loginEmailToName(p.email) || '')]
         .join(' ').toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0;
     });
-    $('accountsEmpty').hidden = !profilesLoaded || others.length > 0;
-    var act = mmActivity();
+    $('accountsEmpty').hidden = !profilesLoaded || everyone.length > 0;
     var sortMode = $('acctSortSel') ? $('acctSortSel').value : 'activity';
     others.sort(function(a, b){
       if(a.approved !== b.approved) return a.approved ? 1 : -1;
@@ -6541,50 +6689,16 @@
       }
       return (b.created_at || '').localeCompare(a.created_at || '');
     });
-    var approvedMM = others.filter(function(p){ return p.approved; });
-    var activeMM = approvedMM.filter(function(p){ return act.made[p.id]; }).length;
-    var ownedMM = approvedMM.filter(function(p){ return act.owned[p.id]; }).length;
-    renderEncBtns();
-    var pushOn = approvedMM.filter(function(p){ return pushStatus[p.id]; }).length;
-    var guideRead = approvedMM.filter(function(p){ return p.role === 'matchmaker' && p.guide_read_at; }).length;
-    var pledged = approvedMM.filter(function(p){ return p.role === 'matchmaker' && p.pledge_at; }).length;
-    var summary = pushStatusLoaded && approvedMM.length
-      ? '<p class="helper-text" style="margin:0;">승인된 주선자 ' + approvedMM.length + '명 · 담당 참가자 있음 <b>' + ownedMM + '</b> · 제안해 본 사람 <b>' + activeMM + '</b> · 알림 켬 <b>' + pushOn + '</b> · 가이드 읽음 <b>' + guideRead + '</b> · 약속 동의 <b>' + pledged + '</b></p>'
+    var pend = others.filter(function(p){ return !p.approved; });
+    var appr = others.filter(function(p){ return p.approved; });
+    var bulk = fdef.bulk && BULK_KINDS[fdef.bulk] && appr.length && !q
+      ? '<div class="acct-bulk"><span>이 ' + appr.length + '명에게 한 번에 쪽지를 보낼 수 있어요</span><button type="button" class="btn" data-acct-bulk="' + fdef.bulk + '">' + esc(BULK_KINDS[fdef.bulk].title) + '</button></div>'
       : '';
-    listEl.innerHTML = summary + others.map(function(p){
-      var roleLabel = ROLE_LABEL[p.role] || p.role;
-      var status = p.approved
-        ? '<span class="badge badge-success">'+esc(roleLabel)+' · 승인됨</span>'
-        : '<span class="badge badge-warn">승인 대기</span>';
-      var joined = p.created_at ? fmtDate(String(p.created_at).slice(0,10)) + ' 가입' : '';
-      var ps = pushStatus[p.id];
-      var pushBadge = !pushStatusLoaded || !p.approved ? '' : (ps
-        ? '<span class="badge badge-success acct-push">알림 켬' + (ps.devices > 1 ? ' · 기기 ' + ps.devices + '대' : '') + '</span>'
-        : '<span class="badge badge-neutral acct-push">알림 꺼짐</span>');
-      var pledgeBadge = !p.approved || p.role !== 'matchmaker' ? '' : (p.pledge_at
-        ? '<span class="badge badge-success">약속 동의 · ' + esc(fmtShortDate(String(p.pledge_at).slice(0, 10))) + '</span>'
-        : '<span class="badge badge-warn">약속 전</span>');
-      var guideBadge = !p.approved || p.role !== 'matchmaker' ? '' : (p.guide_read_at
-        ? '<span class="badge badge-success">가이드 읽음 · ' + esc(fmtShortDate(String(p.guide_read_at).slice(0, 10))) + '</span>'
-        : '<span class="badge badge-warn">가이드 안 읽음</span>');
-      var actions = p.approved
-        ? '<button class="btn" type="button" data-action="unapprove-account" data-id="'+esc(p.id)+'">승인 취소</button>'
-        : '<button class="btn btn-primary" type="button" data-action="approve-account" data-id="'+esc(p.id)+'">승인</button>';
-      if(p.role !== 'admin') actions += '<button class="btn" type="button" data-action="reset-password" data-id="'+esc(p.id)+'">비밀번호 초기화</button>';
-      actions += '<button class="btn btn-danger-ghost" type="button" data-action="remove-account" data-id="'+esc(p.id)+'">삭제</button>';
-      return (
-        '<div class="account-row" data-id="'+esc(p.id)+'">' +
-          '<div class="account-main">' +
-            '<div class="account-name">'+esc(p.display_name || '(이름 없음)')+(p.real_name && p.real_name !== p.display_name ? ' <span style="font-weight:500; color:var(--muted); font-size:13px;">· '+esc(p.real_name)+'</span>' : '')+'</div>' +
-            '<div class="account-email">'+esc(loginEmailToName(p.email) ? ('아이디: ' + loginEmailToName(p.email)) : (p.email || ''))+(joined ? ' · '+esc(joined) : '')+'</div>' +
-            (p.approved && p.role === 'matchmaker' ? '<div class="acct-act">담당 <b>' + (act.owned[p.id] || 0) + '</b> · 제안 <b>' + (act.made[p.id] || 0) + '</b>' +
-              (act.last[p.id] ? ' · 마지막 제안 ' + esc(fmtShortDate(String(act.last[p.id]).slice(0, 10))) : (act.owned[p.id] ? ' · <span class="warn">아직 제안 없음</span>' : ' · <span class="warn">담당 없음</span>')) + '</div>' : '') +
-          '</div>' +
-          '<span style="display:flex; gap:6px; flex-wrap:wrap;">' + status + pushBadge + guideBadge + pledgeBadge + '</span>' +
-          '<div class="card-actions" style="margin:0;">'+actions+'</div>' +
-        '</div>'
-      );
-    }).join('');
+    var html = bulk;
+    if(pend.length) html += '<div class="acct-group-title">승인 대기 <b>' + pend.length + '</b></div>' + pend.map(function(p){ return acctRowHtml(p, act); }).join('');
+    if(appr.length) html += (pend.length ? '<div class="acct-group-title">주선자 <b>' + appr.length + '</b></div>' : '') + appr.map(function(p){ return acctRowHtml(p, act); }).join('');
+    if(!others.length && everyone.length) html += '<p class="helper-text" style="margin:4px 2px;">' + (q ? '찾는 주선자가 없어요.' : '해당하는 주선자가 없어요.') + '</p>';
+    listEl.innerHTML = html;
   }
   function setAccountApproval(id, approved){
     supabase.from('profiles').update({ approved: approved }).eq('id', id).then(function(res){
@@ -8999,6 +9113,15 @@
       }
     });
     $('accountsList').addEventListener('click', function(e){
+      var tg = e.target.closest('[data-acct-toggle]');
+      if(tg){
+        var tid = tg.getAttribute('data-acct-toggle');
+        if(acctOpen[tid]) delete acctOpen[tid]; else acctOpen[tid] = true;
+        renderAccounts();
+        return;
+      }
+      var bk = e.target.closest('[data-acct-bulk]');
+      if(bk){ openBulk(bk.getAttribute('data-acct-bulk')); return; }
       var btn = e.target.closest('button[data-action]');
       if(!btn) return;
       var id = btn.dataset.id;
@@ -9009,6 +9132,17 @@
       if(btn.dataset.action === 'reset-password') openTempPw(p);
     });
     $('btnRefreshAccounts').addEventListener('click', refetchProfiles);
+    $('acctTabs').addEventListener('click', function(e){
+      var b = e.target.closest('[data-acct-tab]'); if(!b) return;
+      setAcctTab(b.getAttribute('data-acct-tab'));
+    });
+    $('acctFilters').addEventListener('click', function(e){
+      var b = e.target.closest('[data-acct-filter]'); if(!b) return;
+      var k = b.getAttribute('data-acct-filter');
+      acctFilter = (acctFilter === k) ? 'all' : k;
+      renderAccounts();
+    });
+    setAcctTab(acctTab);
     $('btnOptimizePhotos').addEventListener('click', optimizeExistingPhotos);
   }
 
@@ -9383,7 +9517,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-29.1';
+  var APP_VERSION = '2026-12-29.2';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
