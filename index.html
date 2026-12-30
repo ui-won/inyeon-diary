@@ -765,6 +765,13 @@
   .acct-actions{ margin:0 !important; padding:0 12px 12px; }
   .acct-bulk{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--muted); background:var(--surface-2); border-radius:10px; padding:8px 10px; }
   .acct-bulk span{ flex:1; min-width:160px; }
+  /* 결정 링크: 수락한 뒤 프로필 다시 보기 */
+  .offer-again{ border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+  .offer-again > summary{ cursor:pointer; padding:12px 14px; font-weight:700; font-size:14.5px; list-style:none; display:flex; justify-content:space-between; align-items:center; }
+  .offer-again > summary::-webkit-details-marker{ display:none; }
+  .offer-again > summary::after{ content:'▾'; color:var(--muted); font-size:12px; }
+  .offer-again[open] > summary::after{ content:'▴'; }
+  .offer-again-body{ display:flex; flex-direction:column; gap:14px; padding:0 14px 14px; }
   /* 로그인 도움 요청: 처리할 것만 한 줄씩 */
   .help-n{ display:inline-block; min-width:20px; padding:1px 7px; margin-left:4px; border-radius:999px; background:var(--accent); color:#fff; font-size:12px; text-align:center; vertical-align:1px; }
   .help-n:empty{ display:none; }
@@ -4025,6 +4032,26 @@
     if(!top && !sub) return '';
     return '<div class="offer-summary">' + (top ? '<b>'+esc(top)+'</b>' : '') + (sub ? '<span>'+esc(sub)+'</span>' : '') + '</div>';
   }
+  // 소개받은 분 프로필 (답하기 전 화면, 수락한 뒤 '다시 보기'에서 같이 써요)
+  function offerProfileHtml(data){
+    var o = data.other || {};
+    var expired = data.photo_expires_at && new Date(data.photo_expires_at).getTime() < Date.now();
+    var photos = (o.photo_urls || []);
+    var photosHtml = photos.length
+      ? (expired ? '<p class="helper-text" style="margin:0;">사진 보기 기간이 지났어요. 주선자에게 새 링크를 요청해 주세요.</p>'
+                 : '<div class="offer-photos">' + photos.map(function(u){ return '<img src="'+esc(u)+'" alt="상대 사진" loading="lazy">'; }).join('') + '</div>')
+      : '';
+    return (data.note ? '<div class="offer-note"><b>주선자의 한마디</b>'+esc(data.note)+'</div>' : '') +
+      offerSummaryHtml(o) +
+      photosHtml +
+      offerFactsHtml(o) +
+      ((o.trait_tags && o.trait_tags.length) ? '<div class="offer-text"><h3>이런 사람이에요</h3><p>'+esc(tagLabels(o.trait_tags, TRAIT_LABEL).join(' · '))+'</p></div>' : '') +
+      ((o.attract_tags && o.attract_tags.length) ? '<div class="offer-text"><h3>이런 사람에게 끌려요</h3><p>'+esc(tagLabels(o.attract_tags, ATTRACT_LABEL).join(' · '))+'</p></div>' : '') +
+      ((o.contact_style || o.meet_freq) ? '<div class="offer-text"><h3>연락 · 만남</h3><p>'+esc([CONTACT_STYLE_LABEL[o.contact_style], MEET_FREQ_LABEL[o.meet_freq]].filter(Boolean).join(' · '))+'</p></div>' : '') +
+      (o.extra_intro ? '<div class="offer-text"><h3>더 알려주고 싶은 점</h3><p>'+esc(o.extra_intro)+'</p></div>' : '') +
+      (o.personality ? '<div class="offer-text"><h3>성격 · 특징</h3><p>'+esc(o.personality)+'</p></div>' : '') +
+      (o.ideal_type ? '<div class="offer-text"><h3>이상형</h3><p>'+esc(o.ideal_type)+'</p></div>' : '');
+  }
   function renderOffer(data){
     var body = $('offerBody');
     var actions = $('offerActions');
@@ -4039,32 +4066,17 @@
     }
     var o = data.other || {};
     if(data.result === 'matched'){
-      body.innerHTML = renderOfferMatched(data); return;
+      body.innerHTML = renderOfferMatched(data) + offerAgainHtml(data); return;
     }
     if(data.result === 'closed'){
       body.innerHTML = '<div class="offer-result">' + OFFER_ART + '' + (data.decision === 'declined' ? '답변을 전했어요.<br>다음에 더 잘 맞는 분을 소개해 드릴게요.' : '아쉽지만 이번 소개는 이어지지 않았어요.<br>주선자가 다른 분을 찾아볼게요.') + '</div>'; return;
     }
     if(data.result === 'waiting'){
-      body.innerHTML = '<div class="offer-result">' + OFFER_ART + '만나보겠다는 답변을 전했어요!<br>상대분의 답을 기다리고 있어요. ' + (data.auto_contact ? '상대분도 만나보기로 하면 <b>이 링크를 다시 열었을 때</b> 바로 연락처가 보여요.' : '결과는 주선자가 알려드릴게요.') + '</div>'; return;
+      body.innerHTML = '<div class="offer-result">' + OFFER_ART + '만나보겠다는 답변을 전했어요!<br>상대분의 답을 기다리고 있어요. ' + (data.auto_contact ? '상대분도 만나보기로 하면 <b>이 링크를 다시 열었을 때</b> 바로 연락처가 보여요.' : '결과는 주선자가 알려드릴게요.') + '</div>' + offerAgainHtml(data); return;
     }
-    var expired = data.photo_expires_at && new Date(data.photo_expires_at).getTime() < Date.now();
-    var photos = (o.photo_urls || []);
-    var photosHtml = photos.length
-      ? (expired ? '<p class="helper-text" style="margin:0;">사진 보기 기간이 지났어요. 주선자에게 새 링크를 요청해 주세요.</p>'
-                 : '<div class="offer-photos">' + photos.map(function(u){ return '<img src="'+esc(u)+'" alt="상대 사진" loading="lazy">'; }).join('') + '</div>')
-      : '';
     body.innerHTML =
       '<div class="offer-trust">'+OFFER_LOGO+'<span>담당 주선자가 직접 골라 소개하는 분이에요. ' + (data.auto_contact ? '두 분이 모두 만나보기로 하면, 이 화면에서 서로의 이름과 연락처가 보여요.' : '이름과 연락처는 두 분이 모두 만나보기로 한 뒤에 전해 드려요.') + '</span></div>' +
-      (data.note ? '<div class="offer-note"><b>주선자의 한마디</b>'+esc(data.note)+'</div>' : '') +
-      offerSummaryHtml(o) +
-      photosHtml +
-      offerFactsHtml(o) +
-      ((o.trait_tags && o.trait_tags.length) ? '<div class="offer-text"><h3>이런 사람이에요</h3><p>'+esc(tagLabels(o.trait_tags, TRAIT_LABEL).join(' · '))+'</p></div>' : '') +
-      ((o.attract_tags && o.attract_tags.length) ? '<div class="offer-text"><h3>이런 사람에게 끌려요</h3><p>'+esc(tagLabels(o.attract_tags, ATTRACT_LABEL).join(' · '))+'</p></div>' : '') +
-      ((o.contact_style || o.meet_freq) ? '<div class="offer-text"><h3>연락 · 만남</h3><p>'+esc([CONTACT_STYLE_LABEL[o.contact_style], MEET_FREQ_LABEL[o.meet_freq]].filter(Boolean).join(' · '))+'</p></div>' : '') +
-      (o.extra_intro ? '<div class="offer-text"><h3>더 알려주고 싶은 점</h3><p>'+esc(o.extra_intro)+'</p></div>' : '') +
-      (o.personality ? '<div class="offer-text"><h3>성격 · 특징</h3><p>'+esc(o.personality)+'</p></div>' : '') +
-      (o.ideal_type ? '<div class="offer-text"><h3>이상형</h3><p>'+esc(o.ideal_type)+'</p></div>' : '') +
+      offerProfileHtml(data) +
       '<p class="helper-text" style="margin:0;">한 번 답하면 바꿀 수 없어요. 천천히 보고 정해 주세요.</p>' +
       '<div class="offer-why" id="offerWhy" hidden><b>괜찮으시다면, 어떤 점이 아쉬웠나요?</b><p class="helper-text">선택이에요. 상대에게는 보이지 않고, 주선자가 다음 소개를 고를 때만 참고해요.</p>' +
         '<div class="chip-group" id="offerWhyChips">' + Object.keys(DECLINE_WHY).map(function(k){ return '<button type="button" class="chip" data-why="'+k+'" aria-pressed="false">'+DECLINE_WHY[k]+'</button>'; }).join('') + '</div></div>';
@@ -4086,6 +4098,11 @@
     ['ended', '🍂', '잘 안 됐어요', '만나 봤지만 인연이 아니었어요']
   ];
   var FU_LABEL = { not_yet:'아직 안 만났어요', dating:'만나는 중이에요', couple:'잘 되고 있어요 (커플)', ended:'잘 안 됐어요' };
+  // 만나보겠다고 답한 사람은 상대 프로필을 다시 볼 수 있어요 (거절했거나 소개가 끝나면 안 보여요)
+  function offerAgainHtml(data){
+    if(data.decision !== 'accepted' || !data.other) return '';
+    return '<details class="offer-again"><summary>소개받은 분 프로필 다시 보기</summary><div class="offer-again-body">' + offerProfileHtml(data) + '</div></details>';
+  }
   function renderOfferMatched(data){
     var days = data.matched_at ? daysSince(data.matched_at) : 0;
     var head = '<div class="offer-result compact">' + OFFER_ART + '두 분 모두 만나보기로 했어요!' +
@@ -9552,7 +9569,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-29.3';
+  var APP_VERSION = '2026-12-30.1';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
