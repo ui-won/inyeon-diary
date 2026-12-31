@@ -402,6 +402,8 @@
   .banner[hidden]{ display:none; }
   .nudge{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:var(--accent-soft); color:var(--ink); border-radius:var(--radius-sm); padding:12px 14px; font-size:13.5px; line-height:1.5; }
   .nudge[hidden]{ display:none; }
+  .app-nudge{ background:var(--warn-soft); }
+  .app-nudge a.btn{ text-decoration:none; }
   .nudge .nudge-text{ flex:1 1 220px; }
   .nudge .nudge-text b{ color:var(--accent); }
   .nudge .btn{ padding:6px 12px; font-size:13px; }
@@ -1702,6 +1704,11 @@
       <span class="todo-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 1 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.6Z"/></svg></span>
       <span class="nudge-text" id="outcomeNudgeText"></span>
       <span class="nudge-btns"><button type="button" class="btn btn-primary" id="outcomeNudgeOpen">고르기</button></span>
+    </div>
+    <div id="appNudge" class="nudge app-nudge" hidden>
+      <span class="todo-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
+      <span class="nudge-text"><b>설치한 매칭메이커 앱</b>으로 열어 주세요. 정식 출시 심사는 앱으로 연 횟수만 세요.</span>
+      <span class="nudge-btns"><button type="button" class="btn btn-ghost" id="appNudgeLater">오늘은 그만</button><a class="btn btn-primary" id="appNudgeOpen" href="#">앱으로 열기</a></span>
     </div>
     <div id="pushNudge" class="nudge" hidden>
       <span class="todo-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
@@ -3507,6 +3514,7 @@
     start();
     if(!maybeAskPledge()) maybeShowGuideFirstTime();
     syncPushOnStart();
+    setTimeout(checkAppNudge, 800);
     setTimeout(loadMyAnnouncements, 1200);
     if(isAdmin()){ setTimeout(renderAnnList, 600); setTimeout(renderHelpList, 900); setTimeout(renderLeaveList, 1100); }
   }
@@ -4660,6 +4668,31 @@
         Promise.resolve(supabase.rpc('log_push_diag', { p_info: info })).then(function(){}, function(){});
       });
     }catch(e){}
+  }
+  /* 안드로이드에서 웹으로 들어왔는데 Play 앱이 있으면 "앱으로 열기" 배너 (migration_v40)
+     정식 출시 심사(Google Play)는 설치한 앱으로 연 사용만 세요 */
+  var APP_INTENT = 'intent://ui-won.github.io/inyeon-diary/#Intent;scheme=https;package=in.aprcloud.matchmaker;end';
+  function inPlayApp(){ try{ return sessionStorage.getItem('mm_twa') === '1'; }catch(e){ return false; } }
+  function appNudgeKey(){ return 'mm_app_nudge_' + (currentUser ? currentUser.id : ''); }
+  function checkAppNudge(){
+    var el = $('appNudge');
+    if(!el || !currentUser) return;
+    pushEnv();  // 앱(TWA)으로 열었는지 기억해요
+    if(inPlayApp()){
+      el.hidden = true;
+      dailyPushDiag('app-open', {});  // 앱으로 연 날을 하루 한 번 남겨요
+      return;
+    }
+    if(!/Android/i.test(navigator.userAgent) || isIOSDevice()) return;
+    try{ if(localStorage.getItem(appNudgeKey()) === todayStr()) return; }catch(e){}
+    installedAppVersion().then(function(v){
+      if(/^[0-9]/.test(String(v))) return true;
+      return Promise.resolve(supabase.rpc('my_app_seen')).then(function(r){ return !r.error && r.data === true; }, function(){ return false; });
+    }).then(function(has){
+      if(!has || inPlayApp()) return;
+      $('appNudgeOpen').setAttribute('href', APP_INTENT);
+      el.hidden = false;
+    });
   }
   function dailyPushDiag(step, extra){
     var k = 'mm_push_diag_' + step + '_' + (currentUser ? currentUser.id : '');
@@ -9279,6 +9312,10 @@
     updateTodoCard();
     $('btnNotify').addEventListener('click', openNotify);
     $('pushNudgeOn').addEventListener('click', openNotify);
+    $('appNudgeLater').addEventListener('click', function(){
+      try{ localStorage.setItem(appNudgeKey(), todayStr()); }catch(e){}
+      $('appNudge').hidden = true;
+    });
     $('pushNudgeLater').addEventListener('click', function(){
       try{ localStorage.setItem(pushNudgeKey(), String(Date.now())); }catch(e){}
       $('pushNudge').hidden = true;
@@ -9569,7 +9606,7 @@
      홈 화면 앱(특히 아이폰)은 화면을 떠나면 실시간 연결이 끊겨요.
      그래서 다시 앱을 열 때, 인터넷이 돌아올 때, 그리고 보고 있는 동안 1분마다 새로 불러와요.
      새 버전이 올라왔으면 자동으로 페이지를 다시 열어요. */
-  var APP_VERSION = '2026-12-30.1';
+  var APP_VERSION = '2026-12-31.1';
   var lastRefreshAt = 0;
   var pendingReload = false;
   function anyOverlayOpen(){
